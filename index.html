@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Los Juanes">
 <meta name="robots" content="noindex,nofollow">
-<title>Los Juanes</title>
+<title>Establecimiento Los Juanes</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -98,7 +98,7 @@ details.grp>summary .t{flex:1}details.grp .li{border-top:1px solid var(--line);b
 .hero::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,#000a,transparent 60%)}
 .heroph{position:absolute;inset:0;display:grid;place-items:center;color:#fff9;font-size:15px}
 .herot{position:relative;z-index:1;padding:18px 18px 20px;color:#fff;flex:1;max-width:780px;margin:0 auto}
-.herot h1{font:800 42px/1 Archivo,sans-serif;margin:0}.herot p{margin:4px 0 0;opacity:.9}
+.herot .pre{display:block;font:600 15px Inter,sans-serif;letter-spacing:.02em;opacity:.9;margin-bottom:2px}.herot h1{font:800 42px/1 Archivo,sans-serif;margin:0}.herot p{margin:4px 0 0;opacity:.9}
 .herob{position:absolute;z-index:2;right:12px;top:calc(12px + env(safe-area-inset-top));background:#0008;color:#fff;border-radius:10px;padding:10px 12px;font-size:14px;cursor:pointer}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:18px}
 .card{min-height:96px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:14px;text-align:left;color:var(--ink)}
@@ -129,7 +129,7 @@ body:not([data-v=mapa]) #toast{bottom:calc(76px + env(safe-area-inset-bottom))!i
 <div id="map"></div>
 <div id="top">
   <div id="gps"><span id="gpsTxt">GPS apagado</span></div>
-  <button class="mbtn" id="bLayer">Satélite</button>
+  <button class="mbtn" id="bLayer">Google</button>
 </div>
 <div id="side">
   <button id="bTap" title="Marcar tocando el mapa">Tocar para marcar</button>
@@ -147,6 +147,8 @@ body:not([data-v=mapa]) #toast{bottom:calc(76px + env(safe-area-inset-bottom))!i
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBBKoQD7ajLJbg5P2VN187ps-K4yfAib2w&v=weekly" async></script>
+<script src="https://unpkg.com/leaflet.gridlayer.googlemutant@0.15.0/dist/Leaflet.GoogleMutant.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -196,10 +198,11 @@ const map=L.map('map',{zoomControl:false,maxZoom:21}).setView(CAMPO,14);
 map.attributionControl.setPrefix(false);
 map.on('zoomend',()=>drawPlan());
 const esri=()=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21,attribution:'Esri, Maxar'});
-const LAYERS=[['Satélite',esri()],['Sat. + caminos',L.layerGroup([esri(),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21})])]];
-let li=0;try{li=+localStorage.getItem('lj-layer2')||0}catch(e){}if(!LAYERS[li])li=0;
+const gsat=()=>L.gridLayer.googleMutant?L.gridLayer.googleMutant({type:'satellite',maxZoom:21}):esri();
+const LAYERS=[['Google',gsat()],['Esri',esri()],['Sat. + caminos',L.layerGroup([esri(),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21})])]];
+let li=0;try{li=+localStorage.getItem('lj-layer3')||0}catch(e){}if(!LAYERS[li])li=0;
 LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];
-$('#bLayer').onclick=()=>{map.removeLayer(LAYERS[li][1]);li=(li+1)%LAYERS.length;LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];try{localStorage.setItem('lj-layer2',li)}catch(e){}};
+$('#bLayer').onclick=()=>{map.removeLayer(LAYERS[li][1]);li=(li+1)%LAYERS.length;LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];try{localStorage.setItem('lj-layer3',li)}catch(e){}toast('Satélite: '+LAYERS[li][0])};
 const planL=L.layerGroup().addTo(map),workL=L.layerGroup().addTo(map),navL=L.layerGroup().addTo(map);
 const meIcon=L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],html:'<svg viewBox="0 0 26 26" width="26" height="26"><circle cx="13" cy="13" r="11" fill="#1f6fb8" stroke="#fff" stroke-width="3"/><circle cx="13" cy="8.5" r="2.4" fill="#fff"/><path d="M13 11.5v5.5M9.8 13.8h6.4M13 17l-2.3 3.4M13 17l2.3 3.4" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>'});
 const pinIcon=(t,c)=>L.divIcon({className:'',iconSize:[28,28],iconAnchor:[14,14],html:`<div class="pin" style="background:${c}">${esc(t)}</div>`});
@@ -497,7 +500,7 @@ function vInicio(){const lim=DB.items.find(i=>i.tipo==='limite'),pots=potreros()
   const mes=today().slice(0,7),llMes=DB.lluvias.filter(l=>l.fecha.startsWith(mes)).reduce((s,l)=>s+(+l.mm||0),0);
   const listos=pots.filter(p=>p.pasto==='listo'&&!(p.hac&&p.hac.cant)),ocup=pots.filter(p=>p.hac&&p.hac.cant).sort((a,b)=>between(a.hac.desde,today())<between(b.hac.desde,today())?1:-1);
   $('#v-inicio').innerHTML=`<div class="hero" style="${portada?`background-image:url('${portada}')`:''}">${portada?'':'<div class="heroph">Agregá una foto del frente del campo</div>'}
-    <div class="herot"><h1>Los Juanes</h1><p>Carlos Tejedor · Buenos Aires</p></div><label class="herob">${portada?'Cambiar foto':'Subir foto'}<input type="file" accept="image/*" id="fotoIn" hidden></label></div>
+    <div class="herot"><span class="pre">Establecimiento</span><h1>Los Juanes</h1><p>Carlos Tejedor · Buenos Aires</p></div><label class="herob">${portada?'Cambiar foto':'Subir foto'}<input type="file" accept="image/*" id="fotoIn" hidden></label></div>
   <div class="wrapv"><div class="kv">${statBox(lim?n2(haOf(lim),0)+' ha':'—','campo total')}${statBox(DB.items.filter(i=>i.tipo==='lote').length,'lotes')}${statBox(n0(cab),'cabezas')}${statBox(n2(llMes)+' mm','lluvia del mes')}</div>
   <h3 class="sec">Para hoy</h3><div class="list">
    ${ocup.slice(0,4).map(p=>`<div class="li" data-go="hacienda"><span class="sw" style="background:#e98a1a"></span><div class="t"><b>${esc(lbl(p))}</b> <span class="sub">${p.hac.cant} ${esc(p.hac.cat)}</span></div><span class="sub">${between(p.hac.desde,today())} días</span></div>`).join('')||'<div class="li"><div class="t sub">Sin hacienda cargada todavía.</div></div>'}
