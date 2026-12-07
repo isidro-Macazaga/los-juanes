@@ -71,7 +71,7 @@ label{display:block;font-size:13px;color:var(--mut)}
 <div id="map"></div>
 <div id="top">
   <div id="gps"><span id="gpsTxt">GPS apagado</span></div>
-  <button class="mbtn" id="bLayer">Satélite 1</button>
+  <button class="mbtn" id="bLayer">Satélite</button>
 </div>
 <div id="side">
   <button id="bTap" title="Marcar tocando el mapa">Tocar para marcar</button>
@@ -129,11 +129,11 @@ const map=L.map('map',{zoomControl:false,maxZoom:21,tap:true}).setView(CAMPO,14)
 map.attributionControl.setPrefix(false);
 map.on('zoomend',()=>drawPlan());
 const LAYERS=[
-  ['Satélite 1',L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,attribution:'Esri, Maxar'})],
-  ['Satélite 2',L.tileLayer('https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,attribution:'Esri Clarity'})]];
-let li=0;try{li=+localStorage.getItem('lj-layer')||0}catch(e){}
+  ['Satélite',L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,attribution:'Esri, Maxar'})],
+  ['Sat. + caminos',L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,attribution:'Esri, Maxar'}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21})])]];
+let li=0;try{li=+localStorage.getItem('lj-layer2')||0}catch(e){}if(!LAYERS[li])li=0;
 LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];
-$('#bLayer').onclick=()=>{map.removeLayer(LAYERS[li][1]);li=(li+1)%LAYERS.length;LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];try{localStorage.setItem('lj-layer',li)}catch(e){};toast(LAYERS[li][0]+': fijate cuál se ve más nítido')};
+$('#bLayer').onclick=()=>{map.removeLayer(LAYERS[li][1]);li=(li+1)%LAYERS.length;LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];try{localStorage.setItem('lj-layer2',li)}catch(e){};toast(LAYERS[li][0])};
 const planL=L.layerGroup().addTo(map),workL=L.layerGroup().addTo(map),navL=L.layerGroup().addTo(map);
 const meIcon=L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],html:'<svg viewBox="0 0 26 26" width="26" height="26"><circle cx="13" cy="13" r="11" fill="#1f6fb8" stroke="#fff" stroke-width="3"/><circle cx="13" cy="8.5" r="2.4" fill="#fff"/><path d="M13 11.5v5.5M9.8 13.8h6.4M13 17l-2.3 3.4M13 17l2.3 3.4" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>'});
 const pinIcon=(t,c)=>L.divIcon({className:'',iconSize:[28,28],iconAnchor:[14,14],html:`<div class="pin" style="background:${c}">${esc(t)}</div>`});
