@@ -82,10 +82,50 @@ details.grp>summary .t{flex:1}details.grp .li{border-top:1px solid var(--line);b
   #toast{left:calc((100% - 420px)/2);bottom:20px!important}
   .tabs button{min-height:54px}
 }
+#nav2{position:fixed;left:0;right:0;bottom:0;height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:flex;background:var(--card);border-top:1px solid var(--line);z-index:800}
+#nav2 button{flex:1;border:0;border-radius:0;background:none;font-size:11px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;min-height:60px}
+#nav2 button.on{color:var(--gan)}
+#map{bottom:calc(var(--ph,44vh) + 60px + env(safe-area-inset-bottom))}
+#panel{bottom:calc(60px + env(safe-area-inset-bottom))}
+#toast{bottom:calc(var(--ph,44vh) + 72px)}
+.view{position:fixed;left:0;right:0;top:0;bottom:calc(60px + env(safe-area-inset-bottom));overflow:auto;background:var(--bg);z-index:700;display:none;-webkit-overflow-scrolling:touch}
+.view.on{display:block}
+.wrapv{max-width:780px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px 30px}
+.hero~.wrapv{padding-top:14px}
+.vh h2{font:800 30px/1.05 Archivo,sans-serif;margin:0 0 4px}.vh{margin-bottom:10px}
+.sec{font-size:17px;margin:18px 0 4px}
+.hero{position:relative;height:min(52vh,460px);background:linear-gradient(160deg,#2f7a3d,#1c2118) center 58%/cover;display:flex;align-items:flex-end}
+.hero::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,#000a,transparent 60%)}
+.heroph{position:absolute;inset:0;display:grid;place-items:center;color:#fff9;font-size:15px}
+.herot{position:relative;z-index:1;padding:18px 18px 20px;color:#fff;flex:1;max-width:780px;margin:0 auto}
+.herot h1{font:800 42px/1 Archivo,sans-serif;margin:0}.herot p{margin:4px 0 0;opacity:.9}
+.herob{position:absolute;z-index:2;right:12px;top:calc(12px + env(safe-area-inset-top));background:#0008;color:#fff;border-radius:10px;padding:10px 12px;font-size:14px;cursor:pointer}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:18px}
+.card{min-height:96px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:14px;text-align:left;color:var(--ink)}
+.card svg{color:var(--gan)}.card b{font-size:16px}
+.g3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:#1f9fe0}
+#sheet{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:950}
+#sheet.show{display:flex}
+#sheet .in{background:var(--card);width:min(560px,100%);max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+#sheet h2{font:800 22px Archivo,sans-serif;margin:0 0 10px}#sheet label{margin-bottom:8px}
+.li[data-go]{cursor:pointer}
+body:not([data-v=mapa]) #toast{bottom:calc(76px + env(safe-area-inset-bottom))!important}
+@media(min-width:900px){
+  #nav2{top:0;right:auto;width:88px;height:auto;flex-direction:column;justify-content:flex-start;border-top:0;border-right:1px solid var(--line);padding-top:10px}
+  #nav2 button{flex:none;min-height:72px;font-size:12px}
+  #map{left:88px;bottom:0!important}#top{left:96px}#panel{bottom:0}
+  .view{left:88px;bottom:0}
+  #toast{bottom:20px!important}
+  #sheet{align-items:center}#sheet .in{border-radius:18px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<nav id="nav2"></nav>
+<section class="view" id="v-inicio"></section><section class="view" id="v-hacienda"></section><section class="view" id="v-movs"></section><section class="view" id="v-lotes"></section><section class="view" id="v-lluvias"></section>
+<div id="sheet"><div class="in" id="sheetIn"></div></div>
 <div id="map"></div>
 <div id="top">
   <div id="gps"><span id="gpsTxt">GPS apagado</span></div>
@@ -417,6 +457,139 @@ function tabsOn(){document.querySelectorAll('.tabs button').forEach(x=>x.classLi
 function setMode(m,quiet){mode=m;if(m!=='dividir')nav=null;if(m!=='plano')ptEdit=null;if(!quiet&&m!=='marcar'){form=null;editId=null}tabsOn();panel()}
 document.querySelectorAll('.tabs button').forEach(x=>x.onclick=()=>{form=null;editId=null;setMode(x.dataset.m)});
 
+/* ====================== SECCIONES ====================== */
+const CATS=['Vacas','Vaquillonas','Terneros/as','Novillos','Toros','Vacas con cría','Mixto'];
+const USOS={gan:'Ganadero',agr:'Agrícola alquilado',agp:'Agrícola propio',otr:'Otro'};
+DB.movs=DB.movs||[];DB.lluvias=DB.lluvias||[];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pd=f=>{const [y,m,d]=String(f).split('-').map(Number);return new Date(y,m-1,d)};
+const between=(a,b)=>(a&&b)?Math.round((pd(b)-pd(a))/864e5):null;
+const fDate=f=>f?pd(f).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:'2-digit'}):'';
+const haOf=it=>it&&it.pts&&it.pts.length>2?area(it.pts)/1e4:0;
+const n2=(n,d=1)=>n0(n,d);
+const byLbl=(a,b)=>(Number(a.lote)||0)-(Number(b.lote)||0)||String(a.parcela||'').localeCompare(String(b.parcela||''),'es',{numeric:true});
+function potreros(){const ps=DB.items.filter(i=>i.tipo==='parcela');const con=new Set(ps.map(p=>String(p.lote)));return [...ps,...DB.items.filter(i=>i.tipo==='lote'&&!con.has(String(i.lote)))].sort(byLbl)}
+const usoDe=it=>{if(it.tipo==='lote')return it.uso||'gan';const lo=DB.items.find(i=>i.tipo==='lote'&&String(i.lote)===String(it.lote));return (lo&&lo.uso)||'gan'};
+const find=id=>DB.items.find(i=>String(i.id)===String(id));
+const ICO={inicio:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',mapa:'<path d="M9 4l6 2 5-2v15l-5 2-6-2-5 2V6z"/><path d="M9 4v15M15 6v15"/>',hacienda:'<path d="M4 9c0-2 2-4 4-4h8c2 0 4 2 4 4v3c0 3-3 6-8 6s-8-3-8-6z"/><path d="M4 9L2 6M20 9l2-3M9 12h.01M15 12h.01"/>',movs:'<path d="M4 8h13l-3-3M20 16H7l3 3"/>',lotes:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',lluvias:'<path d="M7 15a4 4 0 0 1 .5-8A5 5 0 0 1 17 8a3.5 3.5 0 0 1 0 7z"/><path d="M8 18l-1 2M12 18l-1 2M16 18l-1 2"/>'};
+const NAVS=[['inicio','Inicio'],['mapa','Mapa'],['hacienda','Hacienda'],['movs','Movim.'],['lotes','Lotes'],['lluvias','Lluvias']];
+$('#nav2').innerHTML=NAVS.map(([k,t])=>`<button data-v="${k}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</svg><span>${t}</span></button>`).join('');
+let view='inicio';try{view=localStorage.getItem('lj-view')||'inicio'}catch(e){}
+function showView(v){view=v;document.body.dataset.v=v;try{localStorage.setItem('lj-view',v)}catch(e){}
+  document.querySelectorAll('#nav2 button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  if(v==='mapa'){setTimeout(()=>map.invalidateSize(),60);panel()}else renderView()}
+document.querySelectorAll('#nav2 button').forEach(b=>b.onclick=()=>showView(b.dataset.v));
+function renderView(){({inicio:vInicio,hacienda:vHacienda,movs:vMovs,lotes:vLotes,lluvias:vLluvias}[view]||(()=>{}))()}
+const _commit=commit;commit=function(fn,msg){_commit(fn,msg);if(view!=='mapa')renderView()};
+
+/* hoja modal */
+function sheet(h){$('#sheetIn').innerHTML=h;$('#sheet').classList.add('show');$('#sheetIn').scrollTop=0}
+function closeSheet(){$('#sheet').classList.remove('show')}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+const potOpts=(sel,excl)=>potreros().filter(p=>String(p.id)!==String(excl)).map(p=>`<option value="${p.id}" ${String(p.id)===String(sel)?'selected':''}>${esc(lbl(p))}${p.nombre?' · '+esc(p.nombre):''}${p.hac&&p.hac.cant?' ('+p.hac.cant+' cab.)':''}${p.pasto?' — '+PASTO[p.pasto][0]:''}</option>`).join('');
+const head=(t,s)=>`<div class="vh"><h2>${t}</h2>${s?`<p class="sub">${s}</p>`:''}</div>`;
+const statBox=(b,s)=>`<div><b>${b}</b><span>${s}</span></div>`;
+
+/* ---------- INICIO ---------- */
+let portada='portada.jpg';try{portada=localStorage.getItem('lj-portada')||'portada.jpg'}catch(e){}
+function vInicio(){const lim=DB.items.find(i=>i.tipo==='limite'),pots=potreros(),cab=pots.reduce((s,p)=>s+(p.hac?.cant||0),0);
+  const mes=today().slice(0,7),llMes=DB.lluvias.filter(l=>l.fecha.startsWith(mes)).reduce((s,l)=>s+(+l.mm||0),0);
+  const listos=pots.filter(p=>p.pasto==='listo'&&!(p.hac&&p.hac.cant)),ocup=pots.filter(p=>p.hac&&p.hac.cant).sort((a,b)=>between(a.hac.desde,today())<between(b.hac.desde,today())?1:-1);
+  $('#v-inicio').innerHTML=`<div class="hero" style="${portada?`background-image:url('${portada}')`:''}">${portada?'':'<div class="heroph">Agregá una foto del frente del campo</div>'}
+    <div class="herot"><h1>Los Juanes</h1><p>Carlos Tejedor · Buenos Aires</p></div><label class="herob">${portada?'Cambiar foto':'Subir foto'}<input type="file" accept="image/*" id="fotoIn" hidden></label></div>
+  <div class="wrapv"><div class="kv">${statBox(lim?n2(haOf(lim),0)+' ha':'—','campo total')}${statBox(DB.items.filter(i=>i.tipo==='lote').length,'lotes')}${statBox(n0(cab),'cabezas')}${statBox(n2(llMes)+' mm','lluvia del mes')}</div>
+  <h3 class="sec">Para hoy</h3><div class="list">
+   ${ocup.slice(0,4).map(p=>`<div class="li" data-go="hacienda"><span class="sw" style="background:#e98a1a"></span><div class="t"><b>${esc(lbl(p))}</b> <span class="sub">${p.hac.cant} ${esc(p.hac.cat)}</span></div><span class="sub">${between(p.hac.desde,today())} días</span></div>`).join('')||'<div class="li"><div class="t sub">Sin hacienda cargada todavía.</div></div>'}
+   ${listos.length?`<div class="li" data-go="lotes"><span class="sw" style="background:#2f9a45"></span><div class="t"><b>Listos para entrar</b> <span class="sub">${listos.map(lbl).map(esc).join(', ')}</span></div></div>`:''}</div>
+  <div class="cards">${NAVS.slice(1).map(([k,t])=>`<button class="card" data-go="${k}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</svg><b>${{mapa:'Mapa y potreros',hacienda:'Hacienda',movs:'Movimientos',lotes:'Lotes',lluvias:'Lluvias'}[k]}</b></button>`).join('')}</div></div>`;
+  document.querySelectorAll('#v-inicio [data-go]').forEach(e=>e.onclick=()=>showView(e.dataset.go));
+  $('#fotoIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const s=Math.min(1,1400/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);portada=c.toDataURL('image/jpeg',.82);try{localStorage.setItem('lj-portada',portada)}catch(err){toast('La foto es muy pesada')}vInicio()};im.src=URL.createObjectURL(f)}}
+
+/* ---------- HACIENDA ---------- */
+function vHacienda(){const pots=potreros(),ocup=pots.filter(p=>p.hac&&p.hac.cant),cab=ocup.reduce((s,p)=>s+p.hac.cant,0),haG=pots.filter(p=>usoDe(p)==='gan').reduce((s,p)=>s+haOf(p),0);
+  const vacios=pots.filter(p=>!(p.hac&&p.hac.cant)&&usoDe(p)==='gan');
+  $('#v-hacienda').innerHTML=`<div class="wrapv">${head('Hacienda','Animales por potrero, días de pastoreo y carga.')}
+  <div class="kv">${statBox(n0(cab),'cabezas')}${statBox(ocup.length,'potreros ocupados')}${statBox(haG?n2(cab/haG,2):'—','cab/ha ganadero')}</div>
+  <div class="row"><button class="pri" id="hAdd">＋ Cargar hacienda</button><button id="hMov" ${ocup.length?'':'disabled'}>Mover</button></div>
+  ${pots.length?'':'<p class="note">Primero marcá lotes o parcelas en el Mapa: ahí se carga la hacienda.</p>'}
+  <h3 class="sec">En pastoreo</h3><div class="list">${ocup.map(p=>{const d=between(p.hac.desde,today()),ha=haOf(p);return `<div class="li"><span class="sw" style="background:${p.pasto?PASTO[p.pasto][1]:'#e98a1a'}"></span><div class="t"><b>${esc(lbl(p))}</b> ${p.nombre?`<span class="sub">${esc(p.nombre)}</span>`:''}<div class="sub">${p.hac.cant} ${esc(p.hac.cat)} · desde ${fDate(p.hac.desde)} · <b>${d} días</b>${ha?` · ${n2(p.hac.cant/ha,2)} cab/ha`:''}</div></div><button class="eye" data-mv="${p.id}">Mover</button><button class="eye" data-out="${p.id}">Sacar</button></div>`}).join('')||'<div class="li"><div class="t sub">No hay hacienda cargada.</div></div>'}</div>
+  <h3 class="sec">Potreros libres</h3><div class="list">${vacios.map(p=>`<div class="li"><span class="sw" style="background:${p.pasto?PASTO[p.pasto][1]:'#9aa394'}"></span><div class="t"><b>${esc(lbl(p))}</b> <span class="sub">${n2(haOf(p))} ha${p.pasto?' · '+PASTO[p.pasto][0]:''}${p.libreDesde?' · '+between(p.libreDesde,today())+' días de descanso':''}</span></div><button class="eye" data-pas="${p.id}">Pasto</button></div>`).join('')||'<div class="li"><div class="t sub">—</div></div>'}</div>
+  <h3 class="sec">Últimos movimientos</h3>${movList(DB.movs.slice(-5).reverse())}<div class="row"><button id="hAll">Ver todos los movimientos</button></div></div>`;
+  $('#hAdd').onclick=()=>formCargar();$('#hMov').onclick=()=>formMover(ocup[0]&&ocup[0].id);$('#hAll').onclick=()=>showView('movs');
+  document.querySelectorAll('[data-mv]').forEach(e=>e.onclick=()=>formMover(e.dataset.mv));
+  document.querySelectorAll('[data-out]').forEach(e=>e.onclick=()=>formSacar(e.dataset.out));
+  document.querySelectorAll('[data-pas]').forEach(e=>e.onclick=()=>formPasto(e.dataset.pas))}
+function formCargar(pre){const ps=potreros();if(!ps.length){toast('Marcá potreros en el Mapa primero');return}
+  sheet(`<h2>Cargar hacienda</h2><label>Potrero<select id="cP">${potOpts(pre)}</select></label>
+  <div class="g2"><label>Cabezas<input type="number" id="cN" inputmode="numeric" min="1"></label><label>Categoría<select id="cC">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label></div>
+  <label>Entraron el<input type="date" id="cF" value="${today()}"></label><label>Detalle (de dónde vienen, observaciones)<input id="cD" placeholder="Ej: compra, vienen del lote 2, destete"></label>
+  <div class="row"><button id="sX">Cancelar</button><button class="pri" id="sOk">Cargar</button></div>`);
+  $('#sX').onclick=closeSheet;$('#sOk').onclick=()=>{const p=find($('#cP').value),n=parseInt($('#cN').value,10),cat=$('#cC').value,f=$('#cF').value||today(),det=$('#cD').value.trim();if(!p||!(n>0)){toast('Completá potrero y cabezas');return}closeSheet();
+    commit(()=>{if(p.hac&&p.hac.cant){p.hac={cant:p.hac.cant+n,cat:p.hac.cat===cat?cat:'Mixto',desde:p.hac.desde}}else p.hac={cant:n,cat,desde:f};p.pasto='comiendo';p.libreDesde=null;DB.movs.push({id:Date.now(),fecha:f,tipo:'ingreso',de:det||'Ingreso',a:lbl(p),cant:n,cat,nota:det})},`Cargadas ${n} cabezas en ${lbl(p)}`)}}
+function formMover(fromId){const a=find(fromId);if(!a||!a.hac){toast('Ese potrero no tiene hacienda');return}
+  sheet(`<h2>Mover hacienda</h2><label>Desde<select id="mF">${potreros().filter(p=>p.hac&&p.hac.cant).map(p=>`<option value="${p.id}" ${String(p.id)===String(fromId)?'selected':''}>${esc(lbl(p))} (${p.hac.cant} ${esc(p.hac.cat)})</option>`).join('')}</select></label>
+  <label>Hacia<select id="mT">${potOpts(null,fromId)}</select></label>
+  <div class="g2"><label>Cabezas<input type="number" id="mN" inputmode="numeric" value="${a.hac.cant}"></label><label>Fecha<input type="date" id="mD" value="${today()}"></label></div>
+  <label>Cómo quedó el pasto / detalle<input id="mNo" placeholder="Ej: quedó pelado, sobró pasto, rebrote"></label>
+  <div class="row"><button id="sX">Cancelar</button><button class="pri" id="sOk">Mover</button></div>`);
+  $('#mF').onchange=()=>{const x=find($('#mF').value);$('#mN').value=x.hac.cant;$('#mT').innerHTML=potOpts(null,x.id)};
+  $('#sX').onclick=closeSheet;$('#sOk').onclick=()=>{const a=find($('#mF').value),b=find($('#mT').value),f=$('#mD').value||today(),nota=$('#mNo').value.trim();const n=Math.min(parseInt($('#mN').value,10)||0,a.hac.cant);if(!b||n<1)return;closeSheet();
+    commit(()=>{const h=a.hac,dias=between(h.desde,f),rest=h.cant-n;a.hac=rest>0?{...h,cant:rest}:null;if(rest<=0){a.pasto='comido';a.libreDesde=f}
+      b.hac=b.hac&&b.hac.cant?{cant:b.hac.cant+n,cat:b.hac.cat===h.cat?h.cat:'Mixto',desde:b.hac.desde}:{cant:n,cat:h.cat,desde:f};b.pasto='comiendo';b.libreDesde=null;
+      DB.movs.push({id:Date.now(),fecha:f,tipo:'mov',de:lbl(a),a:lbl(b),cant:n,cat:h.cat,dias,nota})},`Movidas ${n} cabezas a ${lbl(b)}`)}}
+function formSacar(id){const a=find(id);if(!a||!a.hac)return;
+  sheet(`<h2>Sacar hacienda de ${esc(lbl(a))}</h2><p class="sub">${a.hac.cant} ${esc(a.hac.cat)} · ${between(a.hac.desde,today())} días</p>
+  <div class="g2"><label>Cabezas<input type="number" id="oN" inputmode="numeric" value="${a.hac.cant}"></label><label>Fecha<input type="date" id="oD" value="${today()}"></label></div>
+  <label>Motivo<select id="oM"><option>Venta</option><option>Traslado fuera del campo</option><option>Muerte</option><option>Otro</option></select></label><label>Detalle<input id="oNo"></label>
+  <div class="row"><button id="sX">Cancelar</button><button class="pri" id="sOk">Registrar salida</button></div>`);
+  $('#sX').onclick=closeSheet;$('#sOk').onclick=()=>{const n=Math.min(parseInt($('#oN').value,10)||0,a.hac.cant),f=$('#oD').value||today(),m=$('#oM').value,nota=$('#oNo').value.trim();if(n<1)return;closeSheet();
+    commit(()=>{const h=a.hac,rest=h.cant-n;a.hac=rest>0?{...h,cant:rest}:null;if(rest<=0){a.pasto='comido';a.libreDesde=f}DB.movs.push({id:Date.now(),fecha:f,tipo:'salida',de:lbl(a),a:m,cant:n,cat:h.cat,dias:between(h.desde,f),nota})},'Salida registrada')}}
+function formPasto(id){const p=find(id);if(!p)return;
+  sheet(`<h2>Pasto en ${esc(lbl(p))}</h2><div class="est">${Object.entries(PASTO).map(([k,v])=>`<button data-ps="${k}" style="border-color:${v[1]};${p.pasto===k?'background:'+v[1]+';color:#fff':''}">${v[0]}</button>`).join('')}</div><div class="row"><button id="sX">Cerrar</button></div>`);
+  $('#sX').onclick=closeSheet;document.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{closeSheet();commit(()=>p.pasto=b.dataset.ps,'Estado del pasto actualizado')})}
+
+/* ---------- MOVIMIENTOS ---------- */
+function movList(ms){if(!ms.length)return '<div class="list"><div class="li"><div class="t sub">Todavía no hay movimientos.</div></div></div>';
+  return `<div class="list">${ms.map(m=>`<div class="li"><span class="sw" style="background:${m.tipo==='ingreso'?'#2f9a45':m.tipo==='salida'?'#d13a2c':'#1f6fb8'}"></span><div class="t"><b>${m.cant} ${esc(m.cat)}</b> · ${esc(m.de)} → ${esc(m.a)}<div class="sub">${fDate(m.fecha)}${m.dias!=null?' · estuvieron '+m.dias+' días':''}${m.nota?' · '+esc(m.nota):''}</div></div>${view==='movs'?`<button class="eye dang" data-mdel="${m.id}">Borrar</button>`:''}</div>`).join('')}</div>`}
+function vMovs(){const ms=[...DB.movs].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||b.id-a.id);
+  $('#v-movs').innerHTML=`<div class="wrapv">${head('Movimientos','Ingresos, cambios de potrero y salidas, con los días que estuvieron y el detalle.')}
+  <div class="row"><button class="pri" id="mvAdd">＋ Cargar hacienda</button><button id="mvMv">Mover</button></div>${movList(ms)}<p class="note">Borrar un movimiento solo saca el registro; no cambia la hacienda cargada.</p></div>`;
+  $('#mvAdd').onclick=()=>formCargar();$('#mvMv').onclick=()=>{const o=potreros().find(p=>p.hac&&p.hac.cant);o?formMover(o.id):toast('No hay hacienda para mover')};
+  document.querySelectorAll('[data-mdel]').forEach(e=>e.onclick=()=>{if(!e.dataset.c){e.dataset.c=1;e.textContent='¿Seguro?';return}commit(()=>DB.movs=DB.movs.filter(m=>String(m.id)!==e.dataset.mdel),'Movimiento borrado')})}
+
+/* ---------- LOTES ---------- */
+function vLotes(){const it=DB.items,lim=it.find(i=>i.tipo==='limite'),lotes=it.filter(i=>i.tipo==='lote').sort(byLbl);
+  const parc=k=>it.filter(i=>i.tipo==='parcela'&&String(i.lote)===String(k)).sort(byLbl);
+  const haU=u=>lotes.filter(l=>(l.uso||'gan')===u).reduce((s,l)=>s+haOf(l),0),cal=it.filter(i=>i.tipo==='callejon').reduce((s,i)=>s+haOf(i),0);
+  $('#v-lotes').innerHTML=`<div class="wrapv">${head('Lotes','Superficie, uso, parcelas y estado de cada lote.')}
+  <div class="kv">${statBox(lim?n2(haOf(lim),0)+' ha':'—','campo total')}${statBox(n2(haU('gan'),0)+' ha','ganadero')}${statBox(n2(haU('agr')+haU('agp'),0)+' ha','agrícola')}${statBox(n2(cal,1)+' ha','callejones')}</div>
+  ${lotes.length?'':'<p class="note">Todavía no hay lotes. Marcalos en el Mapa y guardalos como “Lote”.</p>'}
+  ${lotes.map(l=>{const ps=parc(l.lote),u=l.uso||'gan',cab=(ps.length?ps:[l]).reduce((s,p)=>s+(p.hac?.cant||0),0);
+    return `<details class="grp" open><summary><span class="chev">▸</span><span class="t">Lote ${esc(l.lote)} <span class="sub">${n2(haOf(l))} ha · ${USOS[u]}${l.pct?' '+l.pct+'%':''}${cab?' · '+cab+' cab.':''}</span></span><button class="eye" data-lu="${l.id}">Editar</button><button class="eye" data-lm="${l.id}">Mapa</button></summary>
+    ${ps.map(p=>`<div class="li"><span class="sw" style="background:${p.pasto?PASTO[p.pasto][1]:'#9aa394'}"></span><div class="t"><b>${esc(lbl(p))}</b> <span class="sub">${n2(haOf(p))} ha${p.pasto?' · '+PASTO[p.pasto][0]:''}</span><div class="sub">${p.hac&&p.hac.cant?p.hac.cant+' '+esc(p.hac.cat)+' · '+between(p.hac.desde,today())+' días':(p.libreDesde?'Descansando '+between(p.libreDesde,today())+' días':'Sin hacienda')}</div></div><button class="eye" data-pas="${p.id}">Pasto</button></div>`).join('')||'<div class="li"><div class="t sub">Sin parcelas. Dividilo desde el Mapa.</div></div>'}</details>`}).join('')}
+  <div class="row"><button id="lCopy">Copiar tabla para planilla</button></div></div>`;
+  document.querySelectorAll('[data-pas]').forEach(e=>e.onclick=()=>formPasto(e.dataset.pas));
+  document.querySelectorAll('[data-lm]').forEach(e=>e.onclick=ev=>{ev.preventDefault();const l=find(e.dataset.lm);showView('mapa');setTimeout(()=>map.fitBounds(L.latLngBounds(l.pts),{padding:[30,30]}),120)});
+  document.querySelectorAll('[data-lu]').forEach(e=>e.onclick=ev=>{ev.preventDefault();const l=find(e.dataset.lu);
+    sheet(`<h2>Lote ${esc(l.lote)}</h2><label>Uso<select id="uU">${Object.entries(USOS).map(([k,v])=>`<option value="${k}" ${(l.uso||'gan')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>% alquiler (si es a porcentaje)<input type="number" id="uP" inputmode="decimal" value="${esc(l.pct||'')}"></label><label>Nombre o nota<input id="uN" value="${esc(l.nombre||'')}"></label><div class="row"><button id="sX">Cancelar</button><button class="pri" id="sOk">Guardar</button></div>`);
+    $('#sX').onclick=closeSheet;$('#sOk').onclick=()=>{const u=$('#uU').value,pc=parseFloat($('#uP').value)||null,nm=$('#uN').value.trim();closeSheet();commit(()=>{l.uso=u;l.pct=pc;l.nombre=nm},'Lote actualizado')}});
+  $('#lCopy').onclick=async()=>{const rows=[['Lote','Parcela','Uso','% alquiler','Hectáreas','Pasto','Cabezas','Categoría','Desde']];lotes.forEach(l=>{rows.push([l.lote,'',USOS[l.uso||'gan'],l.pct||'',n2(haOf(l),2),'','','','']);parc(l.lote).forEach(p=>rows.push([p.lote,p.parcela,'','',n2(haOf(p),2),p.pasto?PASTO[p.pasto][0]:'',p.hac?.cant||'',p.hac?.cat||'',p.hac?.desde||'']))});
+    try{await navigator.clipboard.writeText(rows.map(r=>r.join('\t')).join('\n'));toast('Copiada: pegala en una planilla')}catch(e){toast('No se pudo copiar')}}}
+
+/* ---------- LLUVIAS ---------- */
+function vLluvias(){const ls=[...DB.lluvias].sort((a,b)=>b.fecha.localeCompare(a.fecha)),yr=today().slice(0,4);
+  const byM={};ls.forEach(l=>{const k=l.fecha.slice(0,7);byM[k]=(byM[k]||0)+(+l.mm||0)});const yt=ls.filter(l=>l.fecha.startsWith(yr)).reduce((s,l)=>s+(+l.mm||0),0);
+  const mx=Math.max(1,...Object.values(byM));
+  $('#v-lluvias').innerHTML=`<div class="wrapv">${head('Lluvias','Registro de cada lluvia y totales por mes.')}
+  <div class="g3"><label>Fecha<input type="date" id="lF" value="${today()}"></label><label>Milímetros<input type="number" id="lM" inputmode="decimal" step="0.5" min="0"></label><button class="pri" id="lOk" style="align-self:end">Anotar</button></div>
+  <div class="kv">${statBox(n2(yt)+' mm','en '+yr)}${statBox(n2(byM[today().slice(0,7)]||0)+' mm','este mes')}</div>
+  <h3 class="sec">Por mes</h3><div class="list">${Object.entries(byM).slice(0,12).map(([k,v])=>`<div class="li"><div class="t">${esc(pd(k+'-01').toLocaleDateString('es-AR',{month:'long',year:'numeric'}))}<div class="bar"><i style="width:${v/mx*100}%"></i></div></div><b>${n2(v)} mm</b></div>`).join('')||'<div class="li"><div class="t sub">Sin registros todavía.</div></div>'}</div>
+  <h3 class="sec">Registros</h3><div class="list">${ls.slice(0,80).map(l=>`<div class="li"><div class="t">${fDate(l.fecha)}</div><b>${n2(l.mm)} mm</b><button class="eye dang" data-ldel="${l.id}">Borrar</button></div>`).join('')||'<div class="li"><div class="t sub">—</div></div>'}</div></div>`;
+  $('#lOk').onclick=()=>{const mm=parseFloat($('#lM').value),f=$('#lF').value||today();if(isNaN(mm)){toast('Poné los milímetros');return}commit(()=>DB.lluvias.push({id:Date.now(),fecha:f,mm}),`Anotados ${mm} mm`)};
+  document.querySelectorAll('[data-ldel]').forEach(e=>e.onclick=()=>{if(!e.dataset.c){e.dataset.c=1;e.textContent='¿Seguro?';return}commit(()=>DB.lluvias=DB.lluvias.filter(l=>String(l.id)!==e.dataset.ldel),'Registro borrado')})}
+
+
 /* panel redimensionable (celular) */
 function setPH(h){h=Math.max(140,Math.min(window.innerHeight*.85,h));document.documentElement.style.setProperty('--ph',h+'px');map.invalidateSize()}
 {const g=$('#grip');let y0=null,h0=0;
@@ -424,7 +597,7 @@ function setPH(h){h=Math.max(140,Math.min(window.innerHeight*.85,h));document.do
  g.addEventListener('pointermove',e=>{if(y0!=null)setPH(h0+(y0-e.clientY))});g.addEventListener('pointerup',()=>y0=null);}
 window.addEventListener('resize',()=>map.invalidateSize());
 
-drawPlan();drawWork();panel();showGps();
+drawPlan();drawWork();panel();showGps();showView(view);
 const lim0=DB.items.find(i=>i.tipo==='limite');if(lim0)map.fitBounds(L.latLngBounds(lim0.pts),{padding:[20,20]});
 }
 
