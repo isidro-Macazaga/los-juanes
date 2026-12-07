@@ -155,8 +155,8 @@ const isDim=it=>it.oculto||(soloLote!=null&&(it.tipo==='lote'||it.tipo==='parcel
 const map=L.map('map',{zoomControl:false,maxZoom:21}).setView(CAMPO,14);
 map.attributionControl.setPrefix(false);
 map.on('zoomend',()=>drawPlan());
-const esri=()=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,attribution:'Esri, Maxar'});
-const LAYERS=[['Satélite',esri()],['Sat. + caminos',L.layerGroup([esri(),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21})])]];
+const esri=()=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21,attribution:'Esri, Maxar'});
+const LAYERS=[['Satélite',esri()],['Sat. + caminos',L.layerGroup([esri(),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21})])]];
 let li=0;try{li=+localStorage.getItem('lj-layer2')||0}catch(e){}if(!LAYERS[li])li=0;
 LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];
 $('#bLayer').onclick=()=>{map.removeLayer(LAYERS[li][1]);li=(li+1)%LAYERS.length;LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];try{localStorage.setItem('lj-layer2',li)}catch(e){}};
