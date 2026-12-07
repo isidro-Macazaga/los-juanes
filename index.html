@@ -64,6 +64,24 @@ label{display:block;font-size:13px;color:var(--mut)}
 .ptl:before{display:none}
 #grip{height:18px;display:grid;place-items:center;flex:none;cursor:ns-resize;touch-action:none}#grip i{width:44px;height:5px;border-radius:3px;background:var(--line)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--ph,44vh) + 10px);background:#1c2118;color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;display:none;z-index:900;max-width:90vw;text-align:center}
+details.grp{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:8px 0;overflow:hidden}
+details.grp>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;font-weight:600;min-height:48px}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary .chev{transition:transform .2s;color:var(--mut)}details.grp[open]>summary .chev{transform:rotate(90deg)}
+details.grp>summary .t{flex:1}details.grp .li{border-top:1px solid var(--line);border-bottom:0}
+.eye{min-height:36px!important;min-width:44px;padding:0 8px;font-size:13px!important}.eye.off{opacity:.55;text-decoration:line-through}
+.li.off .t{opacity:.5}
+.banner{background:#ffd23f;color:#1c2118;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:8px;display:flex;gap:8px;align-items:center}.banner b{flex:1}
+.cols{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.cols button{width:38px;min-height:38px;padding:0;border-radius:50%;border:3px solid transparent}.cols button.on{border-color:var(--ink)}
+.undo{width:100%;margin-bottom:8px}
+@media(min-width:900px){
+  #map{right:420px;bottom:0!important}
+  #panel{left:auto;top:0;width:420px;height:auto!important;border-top:0;border-left:1px solid var(--line);box-shadow:-4px 0 16px #0002}
+  #grip{display:none}
+  #top{right:428px}#side{right:428px}#nav{right:494px}
+  #toast{left:calc((100% - 420px)/2);bottom:20px!important}
+  .tabs button{min-height:54px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -99,10 +117,12 @@ const fha=a=>n0(a/1e4,2)+' ha';
 const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3000)};
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const TIPOS={limite:['Límite del campo','#ffffff'],lote:['Lote','#ffd23f'],parcela:['Parcela','#2f9a45'],callejon:['Callejón','#2a7fd4']};
+const TIPOS={limite:['Límite','#ffffff'],lote:['Lote','#ffd23f'],parcela:['Parcela','#2f9a45'],callejon:['Callejón','#2a7fd4'],casco:['Casco','#8a4fd8'],zona:['Zona (monte, bajo, laguna)','#0e7c86']};
 const PASTO={listo:['Listo para comer','#2f9a45'],comiendo:['Comiéndose','#e98a1a'],comido:['Comido','#d13a2c']};
-const PT={entrada:['Entrada','#e0322a'],casco:['Casco','#8a4fd8'],container:['Container / galpón','#b05a2a'],molino:['Molino','#0e7c86'],aguada:['Aguada / bebedero','#1f9fe0'],comedero:['Comedero','#d9861c'],tranquera:['Tranquera','#555'],otro:['Otro','#777']};
-const CAMPO=[-35.400,-62.368]; // zona de Los Juanes (al noroeste de "Dos hermanos")
+const PT={entrada:['Entrada','#e0322a'],casco:['Casco','#8a4fd8'],container:['Container / galpón','#b05a2a'],aguada:['Aguada / bebedero','#1f9fe0'],molino:['Molino','#0e7c86'],comedero:['Comedero','#d9861c'],tranquera:['Tranquera','#555'],otro:['Otro','#777']};
+const COLS=['#e0322a','#e98a1a','#ffd23f','#2f9a45','#0e7c86','#1f9fe0','#2a4fd4','#8a4fd8','#d43a9a','#b05a2a','#ffffff','#777777'];
+const CAMPO=[-35.400,-62.368];
+const isMob=()=>window.innerWidth<900;
 
 /* ---------- geometría local en metros ---------- */
 let O=null;
@@ -116,33 +136,39 @@ const perim=l=>l.reduce((s,p,i)=>s+(i?dist(l[i-1],p):0),0)+(l.length>2?dist(l[l.
 const perpDist=(a,b,c)=>{const A=toXY(a),B=toXY(b),C=toXY(c);const ux=B.x-A.x,uy=B.y-A.y,L=Math.hypot(ux,uy)||1;return Math.abs((C.x-A.x)*uy-(C.y-A.y)*ux)/L};
 const dirTxt=b=>['norte','noreste','este','sudeste','sur','sudoeste','oeste','noroeste'][Math.round(b/45)%8];
 
-/* ---------- datos (en este celular) ---------- */
+/* ---------- datos (en este dispositivo) + historial para deshacer ---------- */
 let DB={items:[],puntos:[]};
 try{const r=JSON.parse(localStorage.getItem('lj-data')||'null');if(r)DB=r;else{const old=JSON.parse(localStorage.getItem('lj-gps')||'[]');DB.items=old.map(o=>({id:o.id,tipo:'parcela',nombre:o.nombre,pts:o.pts}))}}catch(e){}
 DB.items=DB.items||[];DB.puntos=DB.puntos||[];
-const save=()=>{try{localStorage.setItem('lj-data',JSON.stringify(DB))}catch(e){toast('No se pudo guardar en el celular')}};
-const lbl=it=>it.tipo==='limite'?'Los Juanes':it.tipo==='lote'?'Lote '+it.lote:it.tipo==='parcela'?(it.lote!=null&&it.lote!==''?it.lote+'-':'')+(it.parcela||''):(it.nombre||'Callejón');
+let hist=[];
+const save=()=>{try{localStorage.setItem('lj-data',JSON.stringify(DB))}catch(e){toast('No se pudo guardar')}};
+function commit(fn,msg){hist.push(JSON.stringify(DB));if(hist.length>40)hist.shift();fn();save();drawPlan();if(msg)toast(msg)}
+function undo(){if(!hist.length){toast('No hay cambios para deshacer');return}DB=JSON.parse(hist.pop());save();form=null;editId=null;ptEdit=null;drawPlan();panel();toast('Cambio deshecho')}
+const colorOf=it=>it.tipo==='otro'?(it.color||'#777'):it.tipo==='parcela'?(it.pasto?PASTO[it.pasto][1]:'#9aa394'):(TIPOS[it.tipo]||TIPOS.zona)[1];
+const lbl=it=>it.tipo==='limite'?'Los Juanes':it.tipo==='lote'?'Lote '+it.lote:it.tipo==='parcela'?(it.lote!=null&&it.lote!==''?it.lote+'-':'')+(it.parcela||''):(it.nombre||(it.tipo==='otro'?it.etiqueta:(TIPOS[it.tipo]||['Zona'])[0]));
 const nextLetter=k=>{const u=new Set(DB.items.filter(i=>i.tipo==='parcela'&&String(i.lote)===String(k)).map(i=>i.parcela));for(const L of LET)if(!u.has(L))return L;return ''};
+const customTipos=()=>{const m={};DB.items.filter(i=>i.tipo==='otro'&&i.etiqueta).forEach(i=>m[i.etiqueta]=i.color);return m};
+let soloLote=null;
+const isDim=it=>it.oculto||(soloLote!=null&&(it.tipo==='lote'||it.tipo==='parcela')&&String(it.lote)!==String(soloLote));
 
 /* ---------- mapa ---------- */
-const map=L.map('map',{zoomControl:false,maxZoom:21,tap:true}).setView(CAMPO,14);
+const map=L.map('map',{zoomControl:false,maxZoom:21}).setView(CAMPO,14);
 map.attributionControl.setPrefix(false);
 map.on('zoomend',()=>drawPlan());
-const LAYERS=[
-  ['Satélite',L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,attribution:'Esri, Maxar'})],
-  ['Sat. + caminos',L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,attribution:'Esri, Maxar'}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21})])]];
+const esri=()=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,attribution:'Esri, Maxar'});
+const LAYERS=[['Satélite',esri()],['Sat. + caminos',L.layerGroup([esri(),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21})])]];
 let li=0;try{li=+localStorage.getItem('lj-layer2')||0}catch(e){}if(!LAYERS[li])li=0;
 LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];
-$('#bLayer').onclick=()=>{map.removeLayer(LAYERS[li][1]);li=(li+1)%LAYERS.length;LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];try{localStorage.setItem('lj-layer2',li)}catch(e){};toast(LAYERS[li][0])};
+$('#bLayer').onclick=()=>{map.removeLayer(LAYERS[li][1]);li=(li+1)%LAYERS.length;LAYERS[li][1].addTo(map);$('#bLayer').textContent=LAYERS[li][0];try{localStorage.setItem('lj-layer2',li)}catch(e){}};
 const planL=L.layerGroup().addTo(map),workL=L.layerGroup().addTo(map),navL=L.layerGroup().addTo(map);
 const meIcon=L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],html:'<svg viewBox="0 0 26 26" width="26" height="26"><circle cx="13" cy="13" r="11" fill="#1f6fb8" stroke="#fff" stroke-width="3"/><circle cx="13" cy="8.5" r="2.4" fill="#fff"/><path d="M13 11.5v5.5M9.8 13.8h6.4M13 17l-2.3 3.4M13 17l2.3 3.4" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>'});
 const pinIcon=(t,c)=>L.divIcon({className:'',iconSize:[28,28],iconAnchor:[14,14],html:`<div class="pin" style="background:${c}">${esc(t)}</div>`});
-const dotIcon=c=>L.divIcon({className:'',iconSize:[16,16],iconAnchor:[8,8],html:`<div style="width:16px;height:16px;border-radius:50%;background:${c};border:2px solid #fff;box-shadow:0 1px 3px #0008"></div>`});
+const dotIcon=(c,dim)=>L.divIcon({className:'',iconSize:[16,16],iconAnchor:[8,8],html:`<div style="width:16px;height:16px;border-radius:50%;background:${dim?'#333':c};border:2px solid ${dim?'#666':'#fff'};box-shadow:0 1px 3px #0008"></div>`});
 let meM=null,accC=null;
 
 /* ---------- GPS ---------- */
 let pos=null,acc=null,watch=null,follow=false,heading=null,buf=[];
-function showGps(){const e=$('#gpsTxt');if(!pos){e.textContent=watch!=null?'GPS: buscando señal…':'GPS apagado · tocá Activar GPS';return}
+function showGps(){const e=$('#gpsTxt');if(!pos){e.textContent=watch!=null?'GPS: buscando señal…':'GPS apagado';return}
   e.textContent=`GPS ±${n0(acc)} m · ${acc<=5?'muy bueno':acc<=12?'bueno':'esperá que mejore'}`}
 function startGps(){if(watch!=null)return;if(!navigator.geolocation){toast('Este navegador no tiene GPS');return}
   watch=navigator.geolocation.watchPosition(p=>{const first=!pos;pos=[p.coords.latitude,p.coords.longitude];acc=p.coords.accuracy;buf.push({ll:pos,acc,t:Date.now()});buf=buf.filter(b=>Date.now()-b.t<15000);
@@ -153,7 +179,7 @@ function startGps(){if(watch!=null)return;if(!navigator.geolocation){toast('Este
   showGps();keepAwake()}
 function avgPoint(){const r=buf.filter(b=>Date.now()-b.t<5000&&b.acc<40);if(!r.length)return pos?{ll:pos,acc}:null;
   let w=0,la=0,lo=0;r.forEach(b=>{const k=1/(b.acc*b.acc);w+=k;la+=b.ll[0]*k;lo+=b.ll[1]*k});return{ll:[la/w,lo/w],acc:Math.min(...r.map(b=>b.acc))}}
-async function markGps(){if(!pos){startGps();toast('Esperando señal GPS… o activá “Tocar para marcar”');return null}
+async function markGps(){if(!pos){startGps();toast('Esperando señal GPS… o usá “Tocar para marcar”');return null}
   toast('Quedate quieto: promediando 3 segundos…');await new Promise(r=>setTimeout(r,3000));const p=avgPoint();if(p){buzz(60);toast(`Punto marcado (±${n0(p.acc)} m)`)}return p&&p.ll}
 let wl=null;async function keepAwake(){try{if('wakeLock'in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&watch!=null)keepAwake()});
@@ -166,29 +192,33 @@ $('#bCompass').onclick=async()=>{try{if(typeof DeviceOrientationEvent!=='undefin
 
 /* ---------- tocar para marcar ---------- */
 let tapMode=false,pendPt=false;
-$('#bTap').onclick=()=>{tapMode=!tapMode;$('#bTap').classList.toggle('on',tapMode);toast(tapMode?'Tocá el mapa para marcar cada esquina (hacé zoom para ser preciso)':'Marcando con GPS');panel()};
+$('#bTap').onclick=()=>{tapMode=!tapMode;$('#bTap').classList.toggle('on',tapMode);toast(tapMode?'Tocá el mapa para marcar (un toque = punto, varios = zona)':'Marcando con GPS');panel()};
 function mapTap(ll){if(pendPt){pendPt=false;newPunto(ll);return true}if(!tapMode)return false;addPoint(ll);return true}
 map.on('click',e=>mapTap([e.latlng.lat,e.latlng.lng]));
 
 /* ---------- estado ---------- */
-let mode='marcar',med=[],corners=[],div=null,nav=null,form=null,editId=null;
-function addPoint(ll){if(mode==='medir'){if(med.length>=2)med=[];med.push(ll)}else{if(mode!=='marcar')setMode('marcar',true);corners.push(ll)}drawWork();panel()}
+let mode='marcar',med=[],corners=[],div=null,nav=null,form=null,editId=null,remarkId=null,ptEdit=null;
+function addPoint(ll){if(mode==='medir'){if(med.length>=2)med=[];med.push(ll)}else{if(mode!=='marcar'){form=null;editId=null;setMode('marcar',true)}corners.push(ll)}drawWork();panel()}
 
-/* ---------- dibujo del plano guardado ---------- */
-function styleOf(it){const t=TIPOS[it.tipo]||TIPOS.parcela;
+/* ---------- dibujo del plano ---------- */
+function styleOf(it,dim){if(dim)return{color:'#222',weight:1,fillColor:'#000',fillOpacity:it.tipo==='limite'||it.tipo==='lote'?0:.35,opacity:.7,dashArray:it.tipo==='limite'?'8 6':null};
+  const c=colorOf(it);
   if(it.tipo==='limite')return{color:'#fff',weight:2.5,dashArray:'8 6',fill:false};
   if(it.tipo==='lote')return{color:'#ffd23f',weight:2,fillOpacity:.04,fillColor:'#ffd23f'};
-  if(it.tipo==='callejon')return{color:'#2a7fd4',weight:1.5,fillColor:'#2a7fd4',fillOpacity:.5};
-  const c=it.pasto?PASTO[it.pasto][1]:'#9aa394';return{color:c,weight:1.5,fillColor:c,fillOpacity:.32}}
+  if(it.tipo==='callejon')return{color:c,weight:1.5,fillColor:c,fillOpacity:.5};
+  return{color:c,weight:1.5,fillColor:c,fillOpacity:it.tipo==='parcela'?.32:.4}}
 function drawPlan(){planL.clearLayers();
-  const order={limite:0,lote:1,callejon:2,parcela:3};
-  [...DB.items].sort((a,b)=>order[a.tipo]-order[b.tipo]).forEach(it=>{if(!it.pts||it.pts.length<3)return;
-    const pg=L.polygon(it.pts,{...styleOf(it),bubblingMouseEvents:false}).addTo(planL);
+  const order={limite:0,lote:1,zona:2,casco:2,otro:2,callejon:3,parcela:4};
+  [...DB.items].sort((a,b)=>(order[a.tipo]??2)-(order[b.tipo]??2)).forEach(it=>{if(!it.pts||it.pts.length<3)return;const dim=isDim(it);
+    const pg=L.polygon(it.pts,{...styleOf(it,dim),bubblingMouseEvents:false}).addTo(planL);
     pg.on('click',e=>{if(mapTap([e.latlng.lat,e.latlng.lng]))return;openEdit(it.id)});
-    const bb=pg.getBounds(),sw_=map.latLngToContainerPoint(bb.getSouthWest()),ne_=map.latLngToContainerPoint(bb.getNorthEast()),pxw=Math.min(Math.abs(ne_.x-sw_.x),Math.abs(ne_.y-sw_.y)*2);
-    if(it.tipo!=='callejon'&&pxw>34){const c=bb.getCenter();const z=it.tipo==='limite'||pxw<80?'':`<small>${fha(area(it.pts))}</small>`;
-      if(it.tipo==='parcela'||it.tipo==='lote')L.marker(it.tipo==='lote'?it.pts.reduce((a,p)=>p[0]>a[0]?p:a,it.pts[0]):c,{icon:L.divIcon({className:'lbl',iconSize:[90,32],iconAnchor:[45,it.tipo==='lote'?-4:16],html:`${esc(lbl(it))}${z}`}),interactive:false}).addTo(planL)}});
-  DB.puntos.forEach(p=>{const t=PT[p.tipo]||PT.otro;L.marker(p.ll,{icon:dotIcon(t[1])}).bindTooltip(esc(p.nombre||t[0]),{permanent:true,direction:'right',offset:[8,0],className:'ptl'}).on('click',e=>{if(mapTap(p.ll))return;openPunto(p.id)}).addTo(planL)})}
+    if(dim||it.tipo==='callejon'||it.tipo==='limite')return;
+    const bb=pg.getBounds(),a=map.latLngToContainerPoint(bb.getSouthWest()),b=map.latLngToContainerPoint(bb.getNorthEast()),pxw=Math.min(Math.abs(b.x-a.x),Math.abs(b.y-a.y)*2);
+    if(pxw<34)return;const sm=pxw<80?'':`<small>${fha(area(it.pts))}</small>`;
+    const at=it.tipo==='lote'?it.pts.reduce((m,p)=>p[0]>m[0]?p:m,it.pts[0]):bb.getCenter();
+    L.marker(at,{icon:L.divIcon({className:'lbl',iconSize:[110,32],iconAnchor:[55,it.tipo==='lote'?-4:16],html:`${esc(lbl(it))}${sm}`}),interactive:false}).addTo(planL)});
+  DB.puntos.forEach(p=>{const t=PT[p.tipo]||PT.otro,dim=!!p.oculto;const m=L.marker(p.ll,{icon:dotIcon(t[1],dim)}).on('click',()=>{if(mapTap(p.ll))return;openPunto(p.id)}).addTo(planL);
+    if(!dim)m.bindTooltip(esc(p.nombre||t[0]),{permanent:true,direction:'right',offset:[8,0],className:'ptl'})})}
 
 function drawWork(){workL.clearLayers();
   if(mode==='medir'&&med.length){med.forEach((p,i)=>L.marker(p,{icon:pinIcon('AB'[i],'#1f6fb8'),interactive:false}).addTo(workL));
@@ -218,8 +248,8 @@ function live(){drawWork();navUpd();const el=$('#liveBox');if(!el)return;
   if(mode==='medir'&&med.length===1&&pos)el.innerHTML=`<div class="big">${fm(dist(med[0],pos))}</div><div class="sub">desde A hasta vos · hacia el ${dirTxt(bearing(med[0],pos))}</div>`;
   if(mode==='marcar')el.innerHTML=marcarLive()}
 function marcarLive(){const c=corners,useMe=pos&&!tapMode;
-  if(!c.length)return `<div class="sub">${tapMode?'Hacé zoom y tocá la primera esquina en el mapa.':'Parate en la primera esquina y tocá “Marcar esquina”, o activá “Tocar para marcar”.'}</div>`;
-  if(c.length===1)return useMe?`<div class="big">${fm(dist(c[0],pos))}</div><div class="sub">frente: desde la esquina 1 hasta vos</div>`:`<div class="sub">Marcá la esquina 2 (sobre el mismo frente).</div>`;
+  if(!c.length)return `<div class="sub">${tapMode?'Hacé zoom y tocá el mapa. Un solo toque se guarda como punto (entrada, casco…); varios forman una zona (lote, parcela…).':'Parate en la primera esquina y tocá “Marcar esquina”, o prendé “Tocar para marcar”.'}</div>`;
+  if(c.length===1)return useMe?`<div class="big">${fm(dist(c[0],pos))}</div><div class="sub">desde el punto 1 hasta vos</div>`:`<div class="sub">1 punto: guardalo como punto, o seguí marcando esquinas.</div>`;
   if(c.length===2){const fr=dist(c[0],c[1]);const w=useMe?perpDist(c[0],c[1],pos):0;
     return `<div class="kv"><div><b>${fm(fr)}</b><span>frente 1→2</span></div>${useMe?`<div><b>${fm(w)}</b><span>fondo hasta vos</span></div><div><b>${fha(fr*w)}</b><span>si es rectángulo</span></div>`:''}</div>`}
   return `<div class="kv"><div><b>${fha(area(c))}</b><span>${c.length} esquinas</span></div><div><b>${fm(perim(c))}</b><span>alambre (perímetro)</span></div>${useMe?`<div><b>${fha(area([...c,pos]))}</b><span>si sumás donde estás</span></div>`:''}</div>`}
@@ -237,54 +267,77 @@ function computeDiv(){if(corners.length<3){div=null;return}
   const lines=[],stakes=[],prev=div&&div.stakes;
   cuts.forEach((s,i)=>{const p1=along?P(s,0):P(0,s),p2=along?P(s,fo):P(fr,s);lines.push([p1,p2]);
     [[p1,'a'],[p2,'b']].forEach(([ll,k])=>{const nm=(i+1)+k,o=prev&&prev.find(x=>x.name===nm);stakes.push({name:nm,ll,done:!!(o&&o.done)})})});
-  const parts=[];let last=0;[...cuts,len].forEach(s=>{parts.push({w:s-last,l:other,a:(s-last)*other});last=s});
-  div={fr,fo,lines,stakes,parts,rect:[P(0,0),P(fr,0),P(fr,fo),P(0,fo)],A:corners.length>3?area(corners):fr*fo}}
+  const parts=[],strips=[];let last=0;[...cuts,len].forEach(s=>{parts.push({w:s-last,l:other,a:(s-last)*other});strips.push(along?[P(last,0),P(s,0),P(s,fo),P(last,fo)]:[P(0,last),P(fr,last),P(fr,s),P(0,s)]);last=s});
+  div={fr,fo,lines,stakes,parts,strips,rect:[P(0,0),P(fr,0),P(fr,fo),P(0,fo)],A:corners.length>3?area(corners):fr*fo}}
 function diasDe(a){const cab=parseFloat(dv.cab),kg=parseFloat(dv.kg),c=parseFloat(dv.cons),u=parseFloat(dv.uso)/100;if(!(cab>0&&kg>0&&c>0&&u>0))return null;return a/1e4*kg*u/(cab*c)}
+let divLote='';
 
-/* ---------- formularios ---------- */
-function formHtml(f,isEdit){
-  return `<h3 style="font-size:20px;margin-bottom:6px">${isEdit?'Editar':'Guardar'} · ${fha(area(f.pts))}</h3>
-  <label>¿Qué es?</label><div class="seg">${Object.entries(TIPOS).map(([k,v])=>`<button type="button" data-ti="${k}" class="${f.tipo===k?'on':''}">${esc(v[0].replace(' del campo',''))}</button>`).join('')}</div>
+/* ---------- formulario de zona ---------- */
+function formHtml(f,isEdit){const lim=DB.items.find(i=>i.tipo==='limite'&&i.id!==editId);const cust=customTipos();
+  const blockLim=f.tipo==='limite'&&lim;
+  return `<h3 style="font-size:20px;margin-bottom:6px">${isEdit?'Editar · '+esc(lbl(f)):'Guardar zona'} · ${fha(area(f.pts))}</h3>
+  <label>¿Qué es?</label><div class="seg">${Object.entries(TIPOS).map(([k,v])=>`<button type="button" data-ti="${k}" class="${f.tipo===k?'on':''}">${esc(v[0].split(' (')[0])}</button>`).join('')}
+  ${Object.keys(cust).map(n=>`<button type="button" data-tc="${esc(n)}" class="${f.tipo==='otro'&&f.etiqueta===n?'on':''}">${esc(n)}</button>`).join('')}<button type="button" data-ti="otro" class="${f.tipo==='otro'&&!cust[f.etiqueta]?'on':''}">＋ Otro</button></div>
+  ${blockLim?`<p class="banner"><b>Ya hay un límite del campo guardado.</b></p><p class="note">El límite queda fijo para que no se borre por error. Para cambiarlo, abrilo desde Plano y tocá “Volver a marcar”.</p>`:''}
+  ${f.tipo==='otro'?`<label>Nombre del tipo nuevo<input id="fE" placeholder="Ej: Monte, Laguna, Corral" value="${esc(f.etiqueta||'')}"></label><label style="margin-top:6px">Color</label><div class="cols">${COLS.map(c=>`<button type="button" data-co="${c}" class="${f.color===c?'on':''}" style="background:${c}" aria-label="color"></button>`).join('')}</div>`:''}
   ${f.tipo==='lote'||f.tipo==='parcela'?`<div class="g2"><label>N° de lote<input type="number" id="fL" inputmode="numeric" value="${esc(f.lote??'')}"></label>${f.tipo==='parcela'?`<label>Parcela<input id="fP" maxlength="4" value="${esc(f.parcela||'')}"></label>`:'<span></span>'}</div>`:''}
   ${f.tipo==='parcela'?`<label style="margin-top:8px">Estado del pasto</label><div class="est">${Object.entries(PASTO).map(([k,v])=>`<button type="button" data-pa="${k}" style="border-color:${v[1]};${f.pasto===k?'background:'+v[1]+';color:#fff':''}">${esc(v[0])}</button>`).join('')}</div>`:''}
   <label style="margin-top:8px">Nombre o nota<input id="fN" placeholder="Ej: El bajo, frente a la ruta" value="${esc(f.nombre||'')}"></label>
-  <div class="row"><button id="fX">Cancelar</button><button class="pri" id="fOk">Guardar</button></div>
-  ${isEdit?`<div class="row"><button id="fDiv">Dividir</button><button id="fRe">Volver a marcar</button><button class="dang" id="fDel">Borrar</button></div>`:''}`}
+  <div class="row"><button id="fX">${isEdit?'Cerrar':'Cancelar'}</button><button class="pri" id="fOk" ${blockLim?'disabled':''}>Guardar</button></div>
+  ${isEdit?`<div class="row">${f.tipo==='lote'||f.tipo==='parcela'||f.tipo==='zona'?'<button id="fDiv">Dividir</button>':''}<button id="fRe">Volver a marcar</button></div><p class="note">Para borrarlo, usá la lista de la pestaña Plano.</p>`:''}`}
 function bindForm(isEdit){
-  const read=()=>{const L_=$('#fL'),P_=$('#fP'),N_=$('#fN');if(L_)form.lote=L_.value;if(P_)form.parcela=P_.value.trim().toUpperCase();if(N_)form.nombre=N_.value.trim()};
-  document.querySelectorAll('[data-ti]').forEach(b=>b.onclick=()=>{read();form.tipo=b.dataset.ti;if(form.tipo==='parcela'&&!form.parcela&&form.lote!=='')form.parcela=nextLetter(form.lote);panel()});
+  const read=()=>{const g=id=>document.getElementById(id);if(g('fL'))form.lote=g('fL').value;if(g('fP'))form.parcela=g('fP').value.trim().toUpperCase();if(g('fN'))form.nombre=g('fN').value.trim();if(g('fE'))form.etiqueta=g('fE').value.trim()};
+  document.querySelectorAll('[data-ti]').forEach(b=>b.onclick=()=>{read();form.tipo=b.dataset.ti;if(form.tipo==='otro'){form.etiqueta='';form.color=form.color||COLS[4]}if(form.tipo==='parcela'&&!form.parcela&&form.lote!=='')form.parcela=nextLetter(form.lote);panel()});
+  document.querySelectorAll('[data-tc]').forEach(b=>b.onclick=()=>{read();form.tipo='otro';form.etiqueta=b.dataset.tc;form.color=customTipos()[b.dataset.tc];panel()});
+  document.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>{read();form.color=b.dataset.co;panel()});
   document.querySelectorAll('[data-pa]').forEach(b=>b.onclick=()=>{read();form.pasto=form.pasto===b.dataset.pa?null:b.dataset.pa;panel()});
-  const fl=$('#fL');if(fl)fl.onchange=()=>{read();if(form.tipo==='parcela'&&!form.parcela)form.parcela=nextLetter(form.lote);panel()};
+  const fl=$('#fL');if(fl)fl.oninput=()=>{read();const fp=$('#fP');if(fp&&(!fp.value||fp.dataset.auto)){fp.value=nextLetter(form.lote);fp.dataset.auto=1;form.parcela=fp.value}};
   $('#fX').onclick=()=>{form=null;editId=null;panel()};
-  $('#fOk').onclick=()=>{read();if((form.tipo==='lote'||form.tipo==='parcela')&&form.lote===''){toast('Poné el número de lote');return}
-    const it={id:editId||Date.now(),tipo:form.tipo,lote:form.lote,parcela:form.parcela,nombre:form.nombre,pasto:form.tipo==='parcela'?form.pasto||null:null,pts:form.pts,fecha:new Date().toLocaleDateString('es-AR')};
-    if(it.tipo==='limite')DB.items=DB.items.filter(i=>i.tipo!=='limite'||i.id===it.id);
-    const k=DB.items.findIndex(i=>i.id===it.id);k<0?DB.items.push(it):DB.items[k]=it;save();toast('Guardado: '+lbl(it));
-    if(!editId)corners=[];form=null;editId=null;drawPlan();drawWork();panel()};
-  if(isEdit){$('#fDiv').onclick=()=>{corners=form.pts.slice();form=null;editId=null;setMode('dividir')};
-    $('#fRe').onclick=()=>{const id=editId;DB.items=DB.items.filter(i=>i.id!==id);save();form=null;editId=null;corners=[];drawPlan();setMode('marcar');toast('Marcá de nuevo las esquinas')};
-    $('#fDel').onclick=e=>{if(e.target.dataset.c){DB.items=DB.items.filter(i=>i.id!==editId);save();form=null;editId=null;drawPlan();panel()}else{e.target.dataset.c=1;e.target.textContent='¿Seguro?'}}}}
-function openEdit(id){const it=DB.items.find(i=>i.id===id);if(!it)return;editId=id;form={...it,lote:it.lote??''};if(mode!=='marcar')setMode('marcar',true);panel();openPanel()}
-function newPunto(ll){const p={id:Date.now(),ll,tipo:'aguada',nombre:''};DB.puntos.push(p);save();drawPlan();openPunto(p.id,true)}
-let ptEdit=null;
-function openPunto(id,isNew){ptEdit=id;if(mode!=='plano')setMode('plano',true);panel();openPanel()}
-function openPanel(){const h=$('#panel').getBoundingClientRect().height;if(h<window.innerHeight*.4)setPH(window.innerHeight*.5)}
+  $('#fOk').onclick=()=>{read();
+    if((form.tipo==='lote'||form.tipo==='parcela')&&form.lote===''){toast('Poné el número de lote');return}
+    if(form.tipo==='otro'&&!form.etiqueta){toast('Poné el nombre del tipo nuevo');return}
+    if(form.tipo==='limite'&&DB.items.some(i=>i.tipo==='limite'&&i.id!==editId)){toast('Ya hay un límite guardado');return}
+    const old=editId&&DB.items.find(i=>i.id===editId);
+    const it={...(old||{}),id:editId||Date.now(),tipo:form.tipo,lote:form.lote,parcela:form.parcela,nombre:form.nombre,pasto:form.tipo==='parcela'?form.pasto||null:null,etiqueta:form.tipo==='otro'?form.etiqueta:null,color:form.tipo==='otro'?form.color:null,pts:form.pts,fecha:(old&&old.fecha)||new Date().toLocaleDateString('es-AR')};
+    commit(()=>{const k=DB.items.findIndex(i=>i.id===it.id);k<0?DB.items.push(it):DB.items[k]=it},'Guardado: '+lbl(it));
+    if(!editId)corners=[];form=null;editId=null;drawWork();panel()};
+  if(isEdit){const fd=$('#fDiv');if(fd)fd.onclick=()=>{corners=form.pts.slice();divLote=form.tipo==='lote'?form.lote:(form.lote||'');form=null;editId=null;setMode('dividir')};
+    $('#fRe').onclick=()=>{remarkId=editId;form=null;editId=null;corners=[];setMode('marcar');toast('Marcá de nuevo las esquinas; lo anterior queda hasta que guardes')}}}
+function openEdit(id){const it=DB.items.find(i=>i.id===id);if(!it)return;editId=id;form={...it,lote:it.lote??''};mode='marcar';tabsOn();panel();openPanel()}
+
+/* ---------- puntos ---------- */
+function newPunto(ll,tipo){const p={id:Date.now(),ll,tipo:tipo||'entrada',nombre:''};commit(()=>DB.puntos.push(p));openPunto(p.id)}
+function openPunto(id){ptEdit=id;mode='plano';tabsOn();panel();openPanel()}
+function openPanel(){if(!isMob())return;const h=$('#panel').getBoundingClientRect().height;if(h<window.innerHeight*.4)setPH(window.innerHeight*.5)}
 
 /* ---------- panel ---------- */
+function rowItem(i){const dim=isDim(i),c=colorOf(i);
+  return `<div class="li ${i.oculto?'off':''}"><span class="sw" style="background:${i.tipo==='lote'||i.tipo==='limite'?'transparent;border:2px solid '+(i.tipo==='lote'?'#d4a800':'#999'):c}"></span>
+  <div class="t" data-ed="${i.id}" style="cursor:pointer"><b>${esc(lbl(i))}</b> <span class="sub">${esc(i.tipo==='otro'&&i.nombre?i.etiqueta:'')}${i.pasto?' · '+PASTO[i.pasto][0]:''}</span><div class="sub">${fha(area(i.pts))}</div></div>
+  <button class="eye ${i.oculto?'off':''}" data-vis="${i.id}">${i.oculto?'Oculto':'Ver'}</button><button class="eye dang" data-del="${i.id}">Borrar</button></div>`}
+function rowPunto(p){const t=PT[p.tipo]||PT.otro;
+  return `<div class="li ${p.oculto?'off':''}"><span class="sw" style="background:${t[1]};border-radius:50%"></span><div class="t" data-pe="${p.id}" style="cursor:pointer"><b>${esc(p.nombre||t[0])}</b> <span class="sub">${esc(p.nombre?t[0]:'')}</span>${pos?`<div class="sub">${fm(dist(pos,p.ll))} de vos</div>`:''}</div>
+  <button class="eye ${p.oculto?'off':''}" data-pvis="${p.id}">${p.oculto?'Oculto':'Ver'}</button><button class="eye dang" data-pdel="${p.id}">Borrar</button></div>`}
+const openG=new Set(['lim','pts']);
+function grp(key,title,extra,body){return `<details class="grp" data-g="${key}" ${openG.has(key)?'open':''}><summary><span class="chev">▸</span><span class="t">${title}</span>${extra||''}</summary>${body}</details>`}
+
 function panel(){const b=$('#body');let h='';
   const gpsB=watch==null&&!tapMode?`<div class="row"><button class="pri" id="bGps">Activar GPS</button><button id="bTap2">Tocar el mapa</button></div>`:'';
+  const undoB=hist.length?`<button class="undo" id="bUndoAll">↶ Deshacer último cambio</button>`:'';
   if(mode==='marcar'){
     if(form)h=formHtml(form,!!editId);
-    else h=`${gpsB}<div id="liveBox">${marcarLive()}</div>
-    <div class="row">${tapMode?'':`<button class="pri" id="bCorner">Marcar esquina ${corners.length+1}</button>`}<button id="bUndo" ${corners.length?'':'disabled'}>Deshacer</button><button id="bNew" ${corners.length?'':'disabled'}>Borrar todo</button></div>
-    <div class="row"><button class="pri" id="bSave" ${corners.length>2?'':'disabled'}>Guardar (${corners.length>2?fha(area(corners)):'mín. 3 esquinas'})</button><button id="bToDiv" ${corners.length>2?'':'disabled'}>Dividir</button></div>
-    <p class="note">${tapMode?'Modo tocar: cada toque en el mapa es una esquina. Hacé zoom con dos dedos para ubicarla bien sobre el alambrado.':'Modo GPS: caminá el alambrado y marcá cada esquina parado en ella.'} Primero el límite del campo, después lotes, parcelas y callejones.</p>`}
+    else{const rm=remarkId&&DB.items.find(i=>i.id===remarkId);
+      h=`${undoB}${rm?`<div class="banner"><b>Volviendo a marcar: ${esc(lbl(rm))}</b><button id="bRmX">Cancelar</button></div>`:''}${gpsB}<div id="liveBox">${marcarLive()}</div>
+      <div class="row">${tapMode?'':`<button class="pri" id="bCorner">Marcar ${corners.length?'esquina '+(corners.length+1):'punto'}</button>`}<button id="bUndo" ${corners.length?'':'disabled'}>Quitar último</button><button id="bNew" ${corners.length?'':'disabled'}>Empezar de nuevo</button></div>
+      <div class="row">${rm?`<button class="pri" id="bRmOk" ${corners.length>2?'':'disabled'}>Reemplazar contorno</button>`:corners.length===1?`<button class="pri" id="bSavePt">Guardar como punto</button>`:`<button class="pri" id="bSave" ${corners.length>2?'':'disabled'}>Guardar zona${corners.length>2?' ('+fha(area(corners))+')':''}</button><button id="bToDiv" ${corners.length>2?'':'disabled'}>Dividir</button>`}</div>
+      ${corners.length===1&&!rm?`<label style="margin-top:4px">Tipo de punto</label><div class="seg">${Object.entries(PT).map(([k,v])=>`<button data-qpt="${k}">${esc(v[0])}</button>`).join('')}</div>`:''}
+      <p class="note">${tapMode?'Modo tocar: hacé zoom y tocá sobre el alambrado.':'Modo GPS: caminá y marcá parado en cada esquina.'} Un punto = entrada, casco, aguada… Tres o más = límite, lote, parcela, callejón o zona.</p>`}}
   if(mode==='medir'){
     h=`${gpsB}<div id="liveBox">${med.length===2?`<div class="big">${fm(dist(med[0],med[1]))}</div><div class="sub">de A a B · rumbo ${dirTxt(bearing(med[0],med[1]))}</div>`:med.length?(tapMode?'<div class="sub">Tocá el punto B.</div>':''):`<div class="sub">${tapMode?'Tocá el punto A en el mapa.':'Parate en el punto A y marcalo. Después caminá: la distancia se ve en vivo.'}</div>`}</div>
     <div class="row">${med.length<2&&!tapMode?`<button class="pri" id="bMark">Marcar ${med.length?'B':'A'}</button>`:''}<button id="bClr" ${med.length?'':'disabled'}>Nueva medida</button></div>
     <p class="note">Con GPS, cada punto promedia 3 segundos: quedate quieto al marcar. Error típico: 3 a 5 m.</p>`}
   if(mode==='dividir'){computeDiv();
-    if(!div)h=`<p class="sub">Marcá el lote en <b>Marcar</b> (esquinas 1 y 2 sobre el frente, la 3 al fondo) o abrí uno guardado desde <b>Plano</b> y tocá “Dividir”.</p>`;
+    if(!div)h=`<p class="sub">Marcá el lote en <b>Marcar</b> (esquinas 1 y 2 sobre el frente, la 3 al fondo) o abrí uno guardado (tocándolo en el mapa) y elegí “Dividir”.</p>`;
     else{const done=div.stakes.filter(s=>s.done).length,tot=diasDe(div.parts.reduce((s,p)=>s+p.a,0));
       h=`<div class="kv"><div><b>${fm(div.fr)}</b><span>frente</span></div><div><b>${fm(div.fo)}</b><span>fondo</span></div><div><b>${fha(div.A)}</b><span>superficie</span></div></div>
       <div class="g2"><label>Dividir a lo largo del<select id="dPor"><option value="frente" ${dv.por==='frente'?'selected':''}>Frente</option><option value="fondo" ${dv.por==='fondo'?'selected':''}>Fondo</option></select></label>
@@ -299,73 +352,82 @@ function panel(){const b=$('#body');let h='';
       <h3 style="font-size:17px;margin:14px 0 6px">Estacas para los alambres (${done}/${div.stakes.length})</h3>
       <p class="note">“a” va sobre el frente y “b” al fondo. Tocá “Ir” y seguí la línea roja.</p>
       <div class="list">${div.stakes.map((s,i)=>`<div class="li"><div class="pin ${s.done?'done':''}">${esc(s.name)}</div><div class="t">${pos?fm(dist(pos,s.ll))+' de vos':'Estaca '+esc(s.name)}</div><button data-go="${i}">Ir</button><button data-ok="${i}">${s.done?'✓ Puesta':'Puesta'}</button></div>`).join('')}</div>
-      <div class="row"><button id="bSaveParts">Guardar parcelas en el plano</button>${nav!=null?'<button class="red" id="bStop">Dejar de guiar</button>':''}</div>`}}
+      <div class="g2" style="align-items:end"><label>Lote de estas parcelas<input type="number" id="dL" inputmode="numeric" value="${esc(divLote)}"></label><button class="pri" id="bSaveParts">Guardar parcelas</button></div>
+      ${nav!=null?'<div class="row"><button class="red" id="bStop">Dejar de guiar</button></div>':''}`}}
   if(mode==='plano'){
     if(ptEdit!=null){const p=DB.puntos.find(x=>x.id===ptEdit);if(!p){ptEdit=null;return panel()}
       h=`<h3 style="font-size:20px;margin-bottom:8px">Punto</h3><label>Tipo</label><div class="seg">${Object.entries(PT).map(([k,v])=>`<button data-pt="${k}" class="${p.tipo===k?'on':''}">${esc(v[0])}</button>`).join('')}</div>
-      <label>Nombre<input id="pN" value="${esc(p.nombre||'')}" placeholder="Ej: Molino del bajo"></label>
-      <div class="row"><button class="dang" id="pDel">Borrar</button><button class="pri" id="pOk">Listo</button></div>`}
+      <label>Nombre<input id="pN" value="${esc(p.nombre||'')}" placeholder="Ej: Molino del bajo, Entrada principal"></label>
+      <div class="row"><button class="pri" id="pOk">Listo</button></div><p class="note">Para borrarlo, usá la lista de Plano.</p>`}
     else{const it=DB.items,lim=it.find(i=>i.tipo==='limite');
       const groups={};it.filter(i=>i.tipo==='lote'||i.tipo==='parcela').forEach(i=>{(groups[i.lote]=groups[i.lote]||[]).push(i)});
-      const keys=Object.keys(groups).sort((a,b)=>a-b),cal=it.filter(i=>i.tipo==='callejon');
-      const row=i=>`<div class="li" data-ed="${i.id}"><span class="sw" style="background:${i.tipo==='lote'?'transparent;border:2px solid #d4a800':styleOf(i).fillColor||'#fff'}"></span><div class="t"><b>${esc(lbl(i))}</b> <span class="sub">${esc(i.nombre||'')}${i.pasto?' · '+PASTO[i.pasto][0]:''}</span></div><span class="sub">${fha(area(i.pts))}</span></div>`;
-      h=`<div class="kv"><div><b>${lim?fha(area(lim.pts)):'—'}</b><span>campo total</span></div><div><b>${keys.length}</b><span>lotes</span></div><div><b>${it.filter(i=>i.tipo==='parcela').length}</b><span>parcelas</span></div></div>
-      <div class="row"><button id="bPtGps">＋ Punto aquí (GPS)</button><button id="bPtTap">＋ Punto tocando</button></div>
-      ${lim?`<div class="list">${row(lim)}</div>`:'<p class="note">Empezá marcando el límite del campo en “Marcar” y guardalo como “Límite”.</p>'}
-      ${keys.map(k=>{const g=groups[k].sort((a,b)=>(a.tipo==='lote'?-1:1)-(b.tipo==='lote'?-1:1)||String(a.parcela).localeCompare(String(b.parcela)));return `<h3 style="font-size:16px;margin:12px 0 4px">Lote ${esc(k)}</h3><div class="list">${g.map(row).join('')}</div>`}).join('')}
-      ${cal.length?`<h3 style="font-size:16px;margin:12px 0 4px">Callejones</h3><div class="list">${cal.map(row).join('')}</div>`:''}
-      ${DB.puntos.length?`<h3 style="font-size:16px;margin:12px 0 4px">Puntos</h3><div class="list">${DB.puntos.map(p=>`<div class="li" data-pe="${p.id}"><span class="sw" style="background:${(PT[p.tipo]||PT.otro)[1]};border-radius:50%"></span><div class="t"><b>${esc(p.nombre||(PT[p.tipo]||PT.otro)[0])}</b></div>${pos?`<span class="sub">${fm(dist(pos,p.ll))}</span>`:''}</div>`).join('')}</div>`:''}
-      <h3 style="font-size:16px;margin:16px 0 4px">Pasar el plano a otro celular</h3>
-      <p class="note">Por ahora el plano vive en este celular. Copiá los datos, mandalos por WhatsApp y en el otro celular tocá “Pegar datos”.</p>
+      const keys=Object.keys(groups).sort((a,b)=>a-b),otros=it.filter(i=>!['limite','lote','parcela'].includes(i.tipo));
+      const anyHidden=it.some(i=>i.oculto)||DB.puntos.some(p=>p.oculto)||soloLote!=null;
+      h=`${undoB}<div class="kv"><div><b>${lim?fha(area(lim.pts)):'—'}</b><span>campo total</span></div><div><b>${keys.length}</b><span>lotes</span></div><div><b>${it.filter(i=>i.tipo==='parcela').length}</b><span>parcelas</span></div></div>
+      ${anyHidden?`<div class="banner"><b>${soloLote!=null?'Viendo solo el lote '+esc(soloLote):'Hay capas ocultas'}</b><button id="bShowAll">Mostrar todo</button></div>`:''}
+      <div class="row"><button id="bPtTap">＋ Punto tocando el mapa</button><button id="bPtGps">＋ Punto aquí (GPS)</button></div>
+      ${lim?grp('lim','Límite del campo','',rowItem(lim)):'<p class="note">Empezá marcando el límite del campo en “Marcar” y guardalo como “Límite”.</p>'}
+      ${keys.map(k=>{const g=groups[k].sort((a,b)=>(a.tipo==='lote'?-1:1)-(b.tipo==='lote'?-1:1)||String(a.parcela).localeCompare(String(b.parcela)));const lo=g.find(i=>i.tipo==='lote');
+        return grp('L'+k,`Lote ${esc(k)} <span class="sub">${lo?fha(area(lo.pts)):''} · ${g.filter(i=>i.tipo==='parcela').length} parc.</span>`,`<button class="eye" data-solo="${esc(k)}">${String(soloLote)===String(k)?'Viendo':'Solo este'}</button>`,g.map(rowItem).join(''))}).join('')}
+      ${otros.length?grp('otros',`Callejones y zonas <span class="sub">${otros.length}</span>`,'',otros.map(rowItem).join('')):''}
+      ${DB.puntos.length?grp('pts',`Puntos <span class="sub">${DB.puntos.length}</span>`,'',DB.puntos.map(rowPunto).join('')):''}
+      <h3 style="font-size:16px;margin:16px 0 4px">Pasar el plano a otro dispositivo</h3>
+      <p class="note">Por ahora el plano vive en cada dispositivo. Copiá los datos, mandalos por WhatsApp y en el otro tocá “Pegar datos”.</p>
       <div class="row"><button id="bCopy">Copiar datos</button><button id="bPaste">Pegar datos</button></div>
       <div id="pasteBox"></div>`}}
   b.innerHTML=h;bind()}
 
 function bind(){const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
-  on('bGps',()=>{startGps();panel()});on('bTap2',()=>$('#bTap').click());
+  on('bGps',()=>{startGps();panel()});on('bTap2',()=>$('#bTap').click());on('bUndoAll',undo);
   if(form){bindForm(!!editId);return}
   on('bMark',async()=>{const p=await markGps();if(p)addPoint(p)});on('bClr',()=>{med=[];drawWork();panel()});
   on('bCorner',async()=>{const p=await markGps();if(p)addPoint(p)});on('bUndo',()=>{corners.pop();div=null;drawWork();panel()});
-  on('bNew',e=>{if(e.target.dataset.c){corners=[];div=null;nav=null;drawWork();panel()}else{e.target.dataset.c=1;e.target.textContent='¿Seguro?'}});
-  on('bToDiv',()=>setMode('dividir'));
+  on('bNew',()=>{corners=[];div=null;nav=null;drawWork();panel()});
+  on('bToDiv',()=>{divLote='';setMode('dividir')});
   on('bSave',()=>{const hasLim=DB.items.some(i=>i.tipo==='limite');form={tipo:hasLim?'lote':'limite',lote:'',parcela:'',nombre:'',pasto:null,pts:corners.slice()};editId=null;panel()});
+  on('bSavePt',()=>{const ll=corners[0];corners=[];drawWork();newPunto(ll,'entrada')});
+  document.querySelectorAll('[data-qpt]').forEach(e=>e.onclick=()=>{const ll=corners[0];corners=[];drawWork();newPunto(ll,e.dataset.qpt)});
+  on('bRmX',()=>{remarkId=null;corners=[];drawWork();panel()});
+  on('bRmOk',()=>{const id=remarkId,pts=corners.slice();commit(()=>{const it=DB.items.find(i=>i.id===id);if(it)it.pts=pts},'Contorno reemplazado');remarkId=null;corners=[];drawWork();panel()});
   on('bStop',()=>{nav=null;navUpd();panel()});
-  on('bSaveParts',()=>{if(!div)return;const k=prompt2();});
+  on('bSaveParts',()=>{if(!div)return;const lote=$('#dL').value;commit(()=>div.strips.forEach((pts,i)=>DB.items.push({id:Date.now()+i,tipo:'parcela',lote,parcela:LET[i]||String(i+1),nombre:'',pasto:null,pts,fecha:new Date().toLocaleDateString('es-AR')})),`Guardadas ${div.strips.length} parcelas${lote===''?' (poneles el n° de lote desde el mapa)':''}`)});
   const inp=(id,k)=>{const e=document.getElementById(id);if(e)e.onchange=()=>{dv[k]=e.value;if(k==='cuantas')dv.ancho='';panel();drawWork()}};
   inp('dPor','por');inp('dN','cuantas');inp('dW','ancho');inp('dC','cab');inp('dK','kg');inp('dCo','cons');inp('dU','uso');
+  const dl=$('#dL');if(dl)dl.onchange=()=>divLote=dl.value;
   document.querySelectorAll('[data-go]').forEach(e=>e.onclick=()=>goTo(+e.dataset.go));
   document.querySelectorAll('[data-ok]').forEach(e=>e.onclick=()=>{const s=div.stakes[+e.dataset.ok];s.done=!s.done;if(s.done&&nav===+e.dataset.ok){const nx=div.stakes.findIndex(x=>!x.done);nav=nx>=0?nx:null}navUpd();drawWork();panel()});
+  document.querySelectorAll('details.grp').forEach(d=>d.addEventListener('toggle',()=>{d.open?openG.add(d.dataset.g):openG.delete(d.dataset.g)}));
   document.querySelectorAll('[data-ed]').forEach(e=>e.onclick=()=>{const it=DB.items.find(i=>String(i.id)===e.dataset.ed);if(!it)return;follow=false;$('#bFollow').classList.remove('on');map.fitBounds(L.latLngBounds(it.pts),{padding:[30,30]});openEdit(it.id)});
+  document.querySelectorAll('[data-vis]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();const it=DB.items.find(i=>String(i.id)===e.dataset.vis);if(!it)return;it.oculto=!it.oculto;save();drawPlan();panel()});
+  document.querySelectorAll('[data-del]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();if(!e.dataset.c){e.dataset.c=1;e.textContent='¿Seguro?';return}const id=e.dataset.del;const it=DB.items.find(i=>String(i.id)===id);commit(()=>DB.items=DB.items.filter(i=>String(i.id)!==id),'Borrado '+(it?lbl(it):'')+'. Podés deshacerlo.');panel()});
+  document.querySelectorAll('[data-solo]').forEach(e=>e.onclick=ev=>{ev.preventDefault();ev.stopPropagation();const k=e.dataset.solo;soloLote=String(soloLote)===k?null:k;drawPlan();panel();if(soloLote!=null){const lo=DB.items.filter(i=>String(i.lote)===k&&i.pts);if(lo.length)map.fitBounds(L.latLngBounds(lo.flatMap(i=>i.pts)),{padding:[30,30]})}});
+  on('bShowAll',()=>{soloLote=null;DB.items.forEach(i=>delete i.oculto);DB.puntos.forEach(p=>delete p.oculto);save();drawPlan();panel()});
   document.querySelectorAll('[data-pe]').forEach(e=>e.onclick=()=>{const p=DB.puntos.find(x=>String(x.id)===e.dataset.pe);if(p){map.setView(p.ll,Math.max(map.getZoom(),17));openPunto(p.id)}});
+  document.querySelectorAll('[data-pvis]').forEach(e=>e.onclick=()=>{const p=DB.puntos.find(x=>String(x.id)===e.dataset.pvis);if(p){p.oculto=!p.oculto;save();drawPlan();panel()}});
+  document.querySelectorAll('[data-pdel]').forEach(e=>e.onclick=()=>{if(!e.dataset.c){e.dataset.c=1;e.textContent='¿Seguro?';return}const id=e.dataset.pdel;commit(()=>DB.puntos=DB.puntos.filter(x=>String(x.id)!==id),'Punto borrado. Podés deshacerlo.');panel()});
   on('bPtGps',async()=>{const p=await markGps();if(p)newPunto(p)});
   on('bPtTap',()=>{pendPt=true;toast('Tocá en el mapa dónde está el punto')});
-  document.querySelectorAll('[data-pt]').forEach(e=>e.onclick=()=>{const p=DB.puntos.find(x=>x.id===ptEdit);p.nombre=$('#pN').value.trim();p.tipo=e.dataset.pt;save();drawPlan();panel()});
-  on('pOk',()=>{const p=DB.puntos.find(x=>x.id===ptEdit);if(p){p.nombre=$('#pN').value.trim();save();drawPlan()}ptEdit=null;panel()});
-  on('pDel',e=>{if(e.target.dataset.c){DB.puntos=DB.puntos.filter(x=>x.id!==ptEdit);save();ptEdit=null;drawPlan();panel()}else{e.target.dataset.c=1;e.target.textContent='¿Seguro?'}});
+  document.querySelectorAll('[data-pt]').forEach(e=>e.onclick=()=>{const p=DB.puntos.find(x=>x.id===ptEdit);if(!p)return;const nm=$('#pN').value.trim(),t=e.dataset.pt;commit(()=>{p.nombre=nm;p.tipo=t});panel()});
+  on('pOk',()=>{const p=DB.puntos.find(x=>x.id===ptEdit);if(p){const nm=$('#pN').value.trim();if(nm!==(p.nombre||''))commit(()=>p.nombre=nm)}ptEdit=null;panel()});
   on('bCopy',async()=>{try{await navigator.clipboard.writeText('LOSJUANES:'+JSON.stringify(DB));toast('Copiado: pegalo en WhatsApp')}catch(e){toast('No se pudo copiar')}});
-  on('bPaste',()=>{$('#pasteBox').innerHTML=`<label>Pegá acá el texto que te mandaron<input id="pIn" placeholder="LOSJUANES:{…}"></label><div class="row"><button class="pri" id="pGo">Cargar plano</button></div><p class="note">Ojo: reemplaza el plano de este celular.</p>`;
-    $('#pGo').onclick=()=>{try{const t=$('#pIn').value.trim().replace(/^LOSJUANES:/,'');const d=JSON.parse(t);if(!d.items)throw 0;DB={items:d.items||[],puntos:d.puntos||[]};save();drawPlan();panel();toast('Plano cargado')}catch(e){toast('El texto no es válido')}}});
+  on('bPaste',()=>{$('#pasteBox').innerHTML=`<label>Pegá acá el texto que te mandaron<input id="pIn" placeholder="LOSJUANES:{…}"></label><div class="row"><button class="pri" id="pGo">Cargar plano</button></div><p class="note">Reemplaza el plano de este dispositivo (se puede deshacer).</p>`;
+    $('#pGo').onclick=()=>{try{const t=$('#pIn').value.trim().replace(/^LOSJUANES:/,'');const d=JSON.parse(t);if(!d.items)throw 0;commit(()=>{DB={items:d.items||[],puntos:d.puntos||[]}},'Plano cargado');panel()}catch(e){toast('El texto no es válido')}}});
 }
-function prompt2(){if(!div)return;const base=DB.items.find(i=>i.pts&&i.pts.length===corners.length&&i.pts.every((p,k)=>p===corners[k]));
-  const lote=base&&base.lote!=null&&base.lote!==''?base.lote:'';
-  // parcela polygons from strips
-  const A=toXY(corners[0]),B=toXY(corners[1]);let ux=B.x-A.x,uy=B.y-A.y;const fr=Math.hypot(ux,uy);ux/=fr;uy/=fr;let nx=-uy,ny=ux;const C=toXY(corners[2]);if((C.x-A.x)*nx+(C.y-A.y)*ny<0){nx=-nx;ny=-ny}
-  const P=(a,b)=>toLL({x:A.x+ux*a+nx*b,y:A.y+uy*a+ny*b});let s0=0;const along=dv.por==='frente';
-  div.parts.forEach((p,i)=>{const s1=s0+p.w;const pts=along?[P(s0,0),P(s1,0),P(s1,div.fo),P(s0,div.fo)]:[P(0,s0),P(div.fr,s0),P(div.fr,s1),P(0,s1)];s0=s1;
-    DB.items.push({id:Date.now()+i,tipo:'parcela',lote,parcela:LET[i]||String(i+1),nombre:'',pasto:null,pts,fecha:new Date().toLocaleDateString('es-AR')})});
-  save();drawPlan();toast(`Guardadas ${div.parts.length} parcelas${lote===''?' (poneles el n° de lote desde Plano)':''}`)}
-function setMode(m,quiet){mode=m;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));if(m!=='dividir')nav=null;if(m!=='plano')ptEdit=null;if(!quiet){form=form&&m==='marcar'?form:null;if(m!=='marcar')editId=null}drawWork();navUpd();panel()}
-document.querySelectorAll('.tabs button').forEach(x=>x.onclick=()=>{if(x.dataset.m!=='marcar'){form=null;editId=null}setMode(x.dataset.m)});
+function tabsOn(){document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.m===mode));drawWork();navUpd()}
+function setMode(m,quiet){mode=m;if(m!=='dividir')nav=null;if(m!=='plano')ptEdit=null;if(!quiet&&m!=='marcar'){form=null;editId=null}tabsOn();panel()}
+document.querySelectorAll('.tabs button').forEach(x=>x.onclick=()=>{form=null;editId=null;setMode(x.dataset.m)});
 
-/* panel redimensionable */
+/* panel redimensionable (celular) */
 function setPH(h){h=Math.max(140,Math.min(window.innerHeight*.85,h));document.documentElement.style.setProperty('--ph',h+'px');map.invalidateSize()}
 {const g=$('#grip');let y0=null,h0=0;
  g.addEventListener('pointerdown',e=>{y0=e.clientY;h0=$('#panel').getBoundingClientRect().height;g.setPointerCapture(e.pointerId)});
  g.addEventListener('pointermove',e=>{if(y0!=null)setPH(h0+(y0-e.clientY))});g.addEventListener('pointerup',()=>y0=null);}
+window.addEventListener('resize',()=>map.invalidateSize());
 
 drawPlan();drawWork();panel();showGps();
 const lim0=DB.items.find(i=>i.tipo==='limite');if(lim0)map.fitBounds(L.latLngBounds(lim0.pts),{padding:[20,20]});
 }
+
 </script>
 </body>
 </html>
