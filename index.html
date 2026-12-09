@@ -662,15 +662,16 @@ function busy(){const a=document.activeElement;return confirmOpen||(a&&/INPUT|TE
 let rT=0;function remoteRender(){clearTimeout(rT);rT=setTimeout(()=>{ensureFijo();save();drawPlan();if(busy())return;if(view==='mapa'){if(!form&&ptEdit==null)panel()}else renderView()},250)}
 function setSync(s){syncState=s;const e=document.getElementById('syncChip');if(e)e.innerHTML=syncTxt()}
 const syncTxt=()=>syncState==='ok'?`<span class="dotok"></span>Sincronizado · ${esc(quien(user&&user.email))}`:syncState==='off'?'<span class="dotoff"></span>Sin conexión: se guarda y se sube después':syncState==='deny'?'Esta cuenta no tiene permiso':'Solo en este dispositivo';
-function startCloud(){if(cloud)return;cloud=true;setSync('ok');
-  camp().collection('items').limit(1).get().then(s=>{const local=DB.items.filter(i=>i.id!=='limite-fijo').length+DB.puntos.length+DB.movs.length+DB.lluvias.length+DB.animales.length;
-    if(local&&!localStorage.getItem('lj-migrado-'+user.uid)){const ids=new Set();offerUpload(s.empty)}subscribe()}).catch(e=>{toast('No se pudo leer la base: '+e.code);subscribe()})}
-function offerUpload(empty){const n=DB.items.filter(i=>i.id!=='limite-fijo').length,p=DB.puntos.length;
-  confirmOpen=true;sheet(`<h2>Subir lo de este dispositivo</h2><p>Encontré datos guardados en este ${isMob()?'celular':'equipo'}: ${n} zonas/lotes, ${p} puntos${DB.animales.length?', '+DB.animales.length+' animales':''}.</p><p class="note">${empty?'La base compartida está vacía: si los subís, quedan para todos.':'Se suman a lo que ya hay en la base compartida (lo que ya esté no se duplica).'}</p><div class="row"><button id="upNo">Ahora no</button><button class="pri" id="upOk">Subir</button></div>`);
-  $('#upNo').onclick=()=>{confirmOpen=false;closeSheet()};
-  $('#upOk').onclick=async()=>{confirmOpen=false;closeSheet();const local=clean(DB);await pushDiff(diffDB({},local),'Carga inicial desde '+(isMob()?'celular':'compu'));localStorage.setItem('lj-migrado-'+user.uid,'1');toast('Datos subidos')}}
+async function startCloud(){if(cloud)return;cloud=true;setSync('ok');
+  const seenKey='lj-visto-'+user.uid;let seen={};try{seen=JSON.parse(localStorage.getItem(seenKey)||'{}')||{}}catch(e){}
+  const local=clean(DB);
+  try{const add=[];for(const c of SCOLS){const s=await camp().collection(c).get();const ids=new Set(s.docs.map(d=>d.id));const vis=new Set(seen[c]||[]);
+      (local[c]||[]).forEach(x=>{const id=String(x.id);if(id==='limite-fijo'||ids.has(id)||vis.has(id))return;add.push({c,id,t:'add',antes:null,despues:x})})}
+    if(add.length){await pushDiff(add,'Datos subidos automáticamente desde '+(isMob()?'el celular':'la compu'));toast(add.length+' datos de este dispositivo se subieron solos')}
+  }catch(e){toast('No se pudo leer la base: '+(e.code||e.message))}
+  subscribe()}
 function subscribe(){unsubs.forEach(u=>u());unsubs=[];
-  SCOLS.forEach(c=>unsubs.push(camp().collection(c).onSnapshot({includeMetadataChanges:true},s=>{DB[c]=s.docs.map(d=>fromFS(d.id,d.data()));setSync(s.metadata.fromCache?'off':'ok');remoteRender()},e=>{setSync(e.code==='permission-denied'?'deny':'off')})));
+  SCOLS.forEach(c=>unsubs.push(camp().collection(c).onSnapshot({includeMetadataChanges:true},s=>{DB[c]=s.docs.map(d=>fromFS(d.id,d.data()));if(!s.metadata.fromCache){try{const k='lj-visto-'+user.uid,v=JSON.parse(localStorage.getItem(k)||'{}')||{};v[c]=s.docs.map(d=>d.id);localStorage.setItem(k,JSON.stringify(v))}catch(e){}}setSync(s.metadata.fromCache?'off':'ok');remoteRender()},e=>{setSync(e.code==='permission-denied'?'deny':'off')})));
   unsubs.push(camp().collection('historial').orderBy('cuando','desc').limit(150).onSnapshot(s=>{HIST=s.docs.map(d=>({id:d.id,...d.data()}));if(view==='hist'&&!busy())renderView()}))}
 function stopCloud(){unsubs.forEach(u=>u());unsubs=[];cloud=false;setSync('local')}
 function initFB(){if(!FB_CONFIG||!window.firebase){return}firebase.initializeApp(FB_CONFIG);fs=firebase.firestore();
