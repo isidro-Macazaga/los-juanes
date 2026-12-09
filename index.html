@@ -134,6 +134,8 @@ body:not([data-v=mapa]) #toast{bottom:calc(76px + env(safe-area-inset-bottom))!i
 button.eye.pri{background:var(--gan);color:#fff;border-color:var(--gan)}
 #sheet label{display:block;margin-top:8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.leyenda{background:rgba(20,24,20,.82);color:#fff;border-radius:10px;padding:6px 9px;font:12px/1.5 system-ui,sans-serif;pointer-events:none;margin-bottom:22px!important}
+.leyenda i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(255,255,255,.5)}
 </style>
 </head>
 <body>
@@ -177,7 +179,7 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clea
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const TIPOS={limite:['Límite','#ffffff'],lote:['Lote','#ffd23f'],parcela:['Parcela','#2f9a45'],callejon:['Callejón','#2a7fd4'],casco:['Casco','#8a4fd8'],zona:['Zona (monte, bajo, laguna)','#0e7c86']};
-const PASTO={listo:['Listo para comer','#2f9a45'],comiendo:['Comiéndose','#e98a1a'],comido:['Comido','#d13a2c']};
+const PASTO={listo:['Listo para comer','#2f9a45'],comiendo:['Comiéndose','#e98a1a'],comido:['Comido · recuperando','#d13a2c']};
 const PT={entrada:['Entrada','#e0322a'],casco:['Casco','#8a4fd8'],container:['Container / galpón','#b05a2a'],aguada:['Aguada / bebedero','#1f9fe0'],molino:['Molino','#0e7c86'],comedero:['Comedero','#d9861c'],tranquera:['Tranquera','#555'],otro:['Otro','#777']};
 const COLS=['#e0322a','#e98a1a','#ffd23f','#2f9a45','#0e7c86','#1f9fe0','#2a4fd4','#8a4fd8','#d43a9a','#b05a2a','#ffffff','#777777'];
 const CAMPO=[-35.41507,-62.35254];
@@ -212,6 +214,8 @@ const isDim=it=>!it.fijo&&(it.oculto||(soloLote!=null&&(it.tipo==='lote'||it.tip
 
 /* ---------- mapa ---------- */
 const map=L.map('map',{zoomControl:false,maxZoom:21}).setView(CAMPO,14);
+const Leyenda=L.Control.extend({options:{position:'bottomleft'},onAdd(){const d=L.DomUtil.create('div','leyenda');d.innerHTML=[['agr','Agricultura'],['listo','Pasto listo'],['comiendo','Comiéndose'],['comido','Comido · recuperando']].map(([k,t])=>`<div><i style="background:${EST_COL[k]}"></i>${t}</div>`).join('');return d}});
+setTimeout(()=>new Leyenda().addTo(map),0);
 map.attributionControl.setPrefix(false);
 map.on('zoomend',()=>drawPlan());
 const esri=()=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21,attribution:'Esri, Maxar'});
@@ -263,10 +267,17 @@ let mode='marcar',med=[],corners=[],div=null,nav=null,form=null,editId=null,rema
 function addPoint(ll){if(mode==='medir'){if(med.length>=2)med=[];med.push(ll)}else{if(mode!=='marcar'){form=null;editId=null;setMode('marcar',true)}corners.push(ll);if(quick&&corners.length===3){quick=false;completeRect();buzz([80,60,80]);const hasLim=DB.items.some(i=>i.tipo==='limite');form={tipo:'lote',lote:'',parcela:'',nombre:'',pasto:null,pts:corners.slice()};editId=null}}drawWork();panel()}
 
 /* ---------- dibujo del plano ---------- */
+const EST_COL={agr:'#f2c230',listo:'#2f9a45',comiendo:'#e98a1a',comido:'#d13a2c'};
+function estadoLote(it){const l=it.tipo==='parcela'?DB.items.find(i=>i.tipo==='lote'&&String(i.lote)===String(it.lote)):it;
+  const u=(l&&l.uso)||it.uso||'gan';if(u==='agr'||u==='agp')return 'agr';
+  if(it.pasto)return it.pasto;if(it.hac&&it.hac.cant)return 'comiendo';return null}
 function styleOf(it,dim){if(dim)return{color:'#222',weight:1,fillColor:'#000',fillOpacity:it.tipo==='limite'||it.tipo==='lote'?0:.35,opacity:.7,dashArray:it.tipo==='limite'?'8 6':null};
   const c=colorOf(it);
   if(it.tipo==='limite')return it.fijo?{color:'#fff',weight:3,fill:false}:{color:'#fff',weight:2.5,dashArray:'8 6',fill:false};
-  if(it.tipo==='lote')return{color:'#ffd23f',weight:2,fillOpacity:.04,fillColor:'#ffd23f'};
+  if(it.tipo==='lote'||it.tipo==='parcela'){const e=estadoLote(it),col=EST_COL[e]||'#d9dfd2';
+    const tienePar=it.tipo==='lote'&&DB.items.some(i=>i.tipo==='parcela'&&String(i.lote)===String(it.lote));
+    if(tienePar)return{color:e==='agr'?EST_COL.agr:'#f4f4f0',weight:2.5,fillColor:col,fillOpacity:.04};
+    return{color:col,weight:it.tipo==='lote'?2.5:1.8,fillColor:col,fillOpacity:e?.38:.08}}
   if(it.tipo==='callejon')return{color:c,weight:1.5,fillColor:c,fillOpacity:.5};
   return{color:c,weight:1.5,fillColor:c,fillOpacity:it.tipo==='parcela'?.32:.4}}
 function drawPlan(){ensureFijo();planL.clearLayers();
