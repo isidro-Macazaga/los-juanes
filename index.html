@@ -63,7 +63,7 @@ label{display:block;font-size:13px;color:var(--mut)}
 .ptl{background:#000a;color:#fff;border:0;border-radius:6px;padding:2px 6px;font:600 11px Inter,sans-serif;box-shadow:none}
 .ptl:before{display:none}
 #grip{height:18px;display:grid;place-items:center;flex:none;cursor:ns-resize;touch-action:none}#grip i{width:44px;height:5px;border-radius:3px;background:var(--line)}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--ph,44vh) + 10px);background:#1c2118;color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;display:none;z-index:900;max-width:90vw;text-align:center}
+#toast{pointer-events:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--ph,44vh) + 10px);background:#1c2118;color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;display:none;z-index:900;max-width:90vw;text-align:center}
 details.grp{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:8px 0;overflow:hidden}
 details.grp>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;font-weight:600;min-height:48px}
 details.grp>summary::-webkit-details-marker{display:none}
@@ -119,12 +119,26 @@ body:not([data-v=mapa]) #toast{bottom:calc(76px + env(safe-area-inset-bottom))!i
   #toast{bottom:20px!important}
   #sheet{align-items:center}#sheet .in{border-radius:18px}
 }
+.acct{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}.acct span{flex:1;min-width:160px}
+.dotok,.dotoff{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2f9a45;margin-right:6px}.dotoff{background:#e98a1a}
+.fhead{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.hbox{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:4px 0 6px}
+.seg.big2 button{min-height:50px;font-size:15px}
+.th{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none;background:var(--line);display:grid;place-items:center;font-size:22px}.th.big{width:84px;height:84px}
+.badge{background:#d13a2c;color:#fff;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:600}
+.fotobox{height:170px;border:2px dashed var(--line);border-radius:14px;display:grid;place-items:center;margin-bottom:10px;cursor:pointer;overflow:hidden;color:var(--mut)}.fotobox img{width:100%;height:100%;object-fit:cover}
+.fotos{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}.fotos figure{margin:0;flex:none;width:96px;cursor:pointer}.fotos img{width:96px;height:96px;object-fit:cover;border-radius:10px}.fotos figcaption{font-size:11px;color:var(--mut);text-align:center}
+.ovimg{position:fixed;inset:0;background:#000e;z-index:990;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}.ovimg img{max-width:100%;max-height:85vh;border-radius:8px}.ovimg p{color:#fff;font-size:14px}
+.quickb{width:100%;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffd23f;color:#1c2118;border-color:#ffd23f;font-size:17px;margin-bottom:8px}.quickb small{font-weight:500;font-size:12px}
+.steps{display:grid;gap:6px;margin-bottom:6px}.stp{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;border:1px solid var(--line);font-size:14px;opacity:.55}.stp b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--line);flex:none}.stp.on{opacity:1;border-color:#ffd23f;background:color-mix(in srgb,#ffd23f 14%,transparent)}.stp.on b{background:#ffd23f;color:#1c2118}.stp.ok{opacity:.8}.stp.ok b{background:#2f9a45;color:#fff}
+button.eye.pri{background:var(--gan);color:#fff;border-color:var(--gan)}
+#sheet label{display:block;margin-top:8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <nav id="nav2"></nav>
-<section class="view" id="v-inicio"></section><section class="view" id="v-hacienda"></section><section class="view" id="v-movs"></section><section class="view" id="v-lotes"></section><section class="view" id="v-lluvias"></section>
+<section class="view" id="v-inicio"></section><section class="view" id="v-hacienda"></section><section class="view" id="v-movs"></section><section class="view" id="v-lotes"></section><section class="view" id="v-lluvias"></section><section class="view" id="v-hist"></section>
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
 <div id="map"></div>
 <div id="top">
@@ -149,6 +163,9 @@ body:not([data-v=mapa]) #toast{bottom:calc(76px + env(safe-area-inset-bottom))!i
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBBKoQD7ajLJbg5P2VN187ps-K4yfAib2w&v=weekly" async></script>
 <script src="https://unpkg.com/leaflet.gridlayer.googlemutant@0.15.0/dist/Leaflet.GoogleMutant.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -186,9 +203,6 @@ DB.items=DB.items||[];DB.puntos=DB.puntos||[];
 function ensureFijo(){if(!LIMITE_FIJO)return;const f=DB.items.find(i=>i.id==='limite-fijo');DB.items=DB.items.filter(i=>i.tipo!=='limite'||i.id==='limite-fijo');if(!f)DB.items.unshift({id:'limite-fijo',tipo:'limite',fijo:true,nombre:'',pts:LIMITE_FIJO});else{f.pts=LIMITE_FIJO;f.fijo=true}}
 ensureFijo();
 let hist=[];
-const save=()=>{try{localStorage.setItem('lj-data',JSON.stringify(DB))}catch(e){toast('No se pudo guardar')}};
-function commit(fn,msg){hist.push(JSON.stringify(DB));if(hist.length>40)hist.shift();fn();save();drawPlan();if(msg)toast(msg)}
-function undo(){if(!hist.length){toast('No hay cambios para deshacer');return}DB=JSON.parse(hist.pop());save();form=null;editId=null;ptEdit=null;drawPlan();panel();toast('Cambio deshecho')}
 const colorOf=it=>it.tipo==='otro'?(it.color||'#777'):it.tipo==='parcela'?(it.pasto?PASTO[it.pasto][1]:'#9aa394'):(TIPOS[it.tipo]||TIPOS.zona)[1];
 const lbl=it=>it.tipo==='limite'?'Los Juanes':it.tipo==='lote'?'Lote '+it.lote:it.tipo==='parcela'?(it.lote!=null&&it.lote!==''?it.lote+'-':'')+(it.parcela||''):(it.nombre||(it.tipo==='otro'?it.etiqueta:(TIPOS[it.tipo]||['Zona'])[0]));
 const nextLetter=k=>{const u=new Set(DB.items.filter(i=>i.tipo==='parcela'&&String(i.lote)===String(k)).map(i=>i.parcela));for(const L of LET)if(!u.has(L))return L;return ''};
@@ -243,8 +257,10 @@ function mapTap(ll){if(pendPt){pendPt=false;newPunto(ll);return true}if(!tapMode
 map.on('click',e=>mapTap([e.latlng.lat,e.latlng.lng]));
 
 /* ---------- estado ---------- */
+let quick=false;
+function completeRect(){if(corners.length<3)return;const A=toXY(corners[0]),B=toXY(corners[1]),C=toXY(corners[2]);let ux=B.x-A.x,uy=B.y-A.y;const L=Math.hypot(ux,uy)||1;ux/=L;uy/=L;const nx=-uy,ny=ux;const w=(C.x-B.x)*nx+(C.y-B.y)*ny;corners=[corners[0],corners[1],toLL({x:B.x+nx*w,y:B.y+ny*w}),toLL({x:A.x+nx*w,y:A.y+ny*w})];drawWork();toast('Rectángulo completo: '+n0(L)+' × '+n0(Math.abs(w))+' m')}
 let mode='marcar',med=[],corners=[],div=null,nav=null,form=null,editId=null,remarkId=null,ptEdit=null;
-function addPoint(ll){if(mode==='medir'){if(med.length>=2)med=[];med.push(ll)}else{if(mode!=='marcar'){form=null;editId=null;setMode('marcar',true)}corners.push(ll)}drawWork();panel()}
+function addPoint(ll){if(mode==='medir'){if(med.length>=2)med=[];med.push(ll)}else{if(mode!=='marcar'){form=null;editId=null;setMode('marcar',true)}corners.push(ll);if(quick&&corners.length===3){quick=false;completeRect();buzz([80,60,80]);const hasLim=DB.items.some(i=>i.tipo==='limite');form={tipo:'lote',lote:'',parcela:'',nombre:'',pasto:null,pts:corners.slice()};editId=null}}drawWork();panel()}
 
 /* ---------- dibujo del plano ---------- */
 function styleOf(it,dim){if(dim)return{color:'#222',weight:1,fillColor:'#000',fillOpacity:it.tipo==='limite'||it.tipo==='lote'?0:.35,opacity:.7,dashArray:it.tipo==='limite'?'8 6':null};
@@ -257,7 +273,7 @@ function drawPlan(){ensureFijo();planL.clearLayers();
   const order={limite:0,lote:1,zona:2,casco:2,otro:2,callejon:3,parcela:4};
   [...DB.items].sort((a,b)=>(order[a.tipo]??2)-(order[b.tipo]??2)).forEach(it=>{if(!it.pts||it.pts.length<3)return;const dim=isDim(it);
     const pg=L.polygon(it.pts,{...styleOf(it,dim),bubblingMouseEvents:false}).addTo(planL);
-    pg.on('click',e=>{if(mapTap([e.latlng.lat,e.latlng.lng]))return;openEdit(it.id)});
+    pg.on('click',e=>{if(mapTap([e.latlng.lat,e.latlng.lng]))return;if(['lote','parcela','limite'].includes(it.tipo))fichaPotrero(it.id);else openEdit(it.id)});
     if(dim||it.tipo==='callejon'||it.tipo==='limite')return;
     const bb=pg.getBounds(),a=map.latLngToContainerPoint(bb.getSouthWest()),b=map.latLngToContainerPoint(bb.getNorthEast()),pxw=Math.min(Math.abs(b.x-a.x),Math.abs(b.y-a.y)*2);
     if(pxw<34)return;const sm=pxw<80?'':`<small>${fha(area(it.pts))}</small>`;
@@ -294,6 +310,7 @@ function live(){drawWork();navUpd();const el=$('#liveBox');if(!el)return;
   if(mode==='medir'&&med.length===1&&pos)el.innerHTML=`<div class="big">${fm(dist(med[0],pos))}</div><div class="sub">desde A hasta vos · hacia el ${dirTxt(bearing(med[0],pos))}</div>`;
   if(mode==='marcar')el.innerHTML=marcarLive()}
 function marcarLive(){const c=corners,useMe=pos&&!tapMode;
+  if(quick){const st=[['1','Parate en una esquina del lote y tocá “Marcar punto”.'],['2','Caminá por el FRENTE hasta la otra esquina y marcá.'],['3','Caminá por el COSTADO hasta el fondo y marcá. La app completa el rectángulo sola.']];return `<div class="steps">${st.map(([n,t],i)=>`<div class="stp ${i===c.length?'on':i<c.length?'ok':''}"><b>${i<c.length?'✓':n}</b><span>${t}</span></div>`).join('')}</div>${c.length&&useMe?`<div class="big" style="font-size:32px">${fm(dist(c[c.length-1],pos))}</div><div class="sub">desde el último punto hasta vos</div>`:''}${c.length===2?`<div class="sub">Frente: <b>${fm(dist(c[0],c[1]))}</b></div>`:''}`}
   if(!c.length)return `<div class="sub">${tapMode?'Hacé zoom y tocá el mapa. Un solo toque se guarda como punto (entrada, casco…); varios forman una zona (lote, parcela…).':'Parate en la primera esquina y tocá “Marcar esquina”, o prendé “Tocar para marcar”.'}</div>`;
   if(c.length===1)return useMe?`<div class="big">${fm(dist(c[0],pos))}</div><div class="sub">desde el punto 1 hasta vos</div>`:`<div class="sub">1 punto: guardalo como punto, o seguí marcando esquinas.</div>`;
   if(c.length===2){const fr=dist(c[0],c[1]);const w=useMe?perpDist(c[0],c[1],pos):0;
@@ -373,7 +390,8 @@ function panel(){const b=$('#body');let h='';
   if(mode==='marcar'){
     if(form)h=formHtml(form,!!editId);
     else{const rm=remarkId&&DB.items.find(i=>i.id===remarkId);
-      h=`${undoB}${rm?`<div class="banner"><b>Volviendo a marcar: ${esc(lbl(rm))}</b><button id="bRmX">Cancelar</button></div>`:''}${gpsB}<div id="liveBox">${marcarLive()}</div>
+      h=`${undoB}${rm?`<div class="banner"><b>Volviendo a marcar: ${esc(lbl(rm))}</b><button id="bRmX">Cancelar</button></div>`:''}${gpsB}${!rm&&!corners.length&&!quick?'<button class="quickb" id="bQuick">⚡ Lote rápido: 3 esquinas<small>Frente y costado, la app completa el resto</small></button>':''}${quick?'<div class="row"><button id="bQx">Cancelar lote rápido</button></div>':''}<div id="liveBox">${marcarLive()}</div>
+      ${corners.length===3&&!rm?'<div class="row"><button id="bRect">Completar rectángulo (4ª esquina sola)</button></div>':''}
       <div class="row">${tapMode?'':`<button class="pri" id="bCorner">Marcar ${corners.length?'esquina '+(corners.length+1):'punto'}</button>`}<button id="bUndo" ${corners.length?'':'disabled'}>Quitar último</button><button id="bNew" ${corners.length?'':'disabled'}>Empezar de nuevo</button></div>
       <div class="row">${rm?`<button class="pri" id="bRmOk" ${corners.length>2?'':'disabled'}>Reemplazar contorno</button>`:corners.length===1?`<button class="pri" id="bSavePt">Guardar como punto</button>`:`<button class="pri" id="bSave" ${corners.length>2?'':'disabled'}>Guardar zona${corners.length>2?' ('+fha(area(corners))+')':''}</button><button id="bToDiv" ${corners.length>2?'':'disabled'}>Dividir</button>`}</div>
       ${corners.length===1&&!rm?`<label style="margin-top:4px">Tipo de punto</label><div class="seg">${Object.entries(PT).map(([k,v])=>`<button data-qpt="${k}">${esc(v[0])}</button>`).join('')}</div>`:''}
@@ -430,6 +448,8 @@ function bind(){const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onc
   on('bCorner',async()=>{const p=await markGps();if(p)addPoint(p)});on('bUndo',()=>{corners.pop();div=null;drawWork();panel()});
   on('bNew',()=>{corners=[];div=null;nav=null;drawWork();panel()});
   on('bToDiv',()=>{divLote='';setMode('dividir')});
+  on('bQuick',()=>{quick=true;corners=[];if(watch==null&&!tapMode)startGps();panel()});on('bQx',()=>{quick=false;corners=[];drawWork();panel()});
+  on('bRect',()=>{completeRect();panel()});
   on('bSave',()=>{const hasLim=DB.items.some(i=>i.tipo==='limite');form={tipo:hasLim?'lote':'limite',lote:'',parcela:'',nombre:'',pasto:null,pts:corners.slice()};editId=null;panel()});
   on('bSavePt',()=>{const ll=corners[0];corners=[];drawWork();newPunto(ll,'entrada')});
   document.querySelectorAll('[data-qpt]').forEach(e=>e.onclick=()=>{const ll=corners[0];corners=[];drawWork();newPunto(ll,e.dataset.qpt)});
@@ -486,8 +506,8 @@ function showView(v){view=v;document.body.dataset.v=v;try{localStorage.setItem('
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
   if(v==='mapa'){setTimeout(()=>map.invalidateSize(),60);panel()}else renderView()}
 document.querySelectorAll('#nav2 button').forEach(b=>b.onclick=()=>showView(b.dataset.v));
-function renderView(){({inicio:vInicio,hacienda:vHacienda,movs:vMovs,lotes:vLotes,lluvias:vLluvias}[view]||(()=>{}))()}
-const _commit=commit;commit=function(fn,msg){_commit(fn,msg);if(view!=='mapa')renderView()};
+function renderView(){({inicio:vInicio,hacienda:vHacienda,movs:vMovs,lotes:vLotes,lluvias:vLluvias,hist:vHist}[view]||(()=>{}))()}
+
 
 /* hoja modal */
 function sheet(h){$('#sheetIn').innerHTML=h;$('#sheet').classList.add('show');$('#sheetIn').scrollTop=0}
@@ -504,28 +524,33 @@ function vInicio(){const lim=DB.items.find(i=>i.tipo==='limite'),pots=potreros()
   const listos=pots.filter(p=>p.pasto==='listo'&&!(p.hac&&p.hac.cant)),ocup=pots.filter(p=>p.hac&&p.hac.cant).sort((a,b)=>between(a.hac.desde,today())<between(b.hac.desde,today())?1:-1);
   $('#v-inicio').innerHTML=`<div class="hero" style="${portada?`background-image:url('${portada}')`:''}">${portada?'':'<div class="heroph">Agregá una foto del frente del campo</div>'}
     <div class="herot"><span class="pre">Establecimiento</span><h1>Los Juanes</h1><p>Carlos Tejedor · Buenos Aires</p></div><label class="herob">${portada?'Cambiar foto':'Subir foto'}<input type="file" accept="image/*" id="fotoIn" hidden></label></div>
-  <div class="wrapv"><div class="kv">${statBox(lim?n2(haOf(lim),0)+' ha':'—','campo total')}${statBox(DB.items.filter(i=>i.tipo==='lote').length,'lotes')}${statBox(n0(cab),'cabezas')}${statBox(n2(llMes)+' mm','lluvia del mes')}</div>
+  <div class="wrapv">${acctHtml()}<div class="kv">${statBox(lim?n2(haOf(lim),0)+' ha':'—','campo total')}${statBox(DB.items.filter(i=>i.tipo==='lote').length,'lotes')}${statBox(n0(cab),'cabezas')}${statBox(n2(llMes)+' mm','lluvia del mes')}</div>
   <h3 class="sec">Para hoy</h3><div class="list">
+   ${DB.sanidad.filter(s=>s.revisar&&!s.hecho&&s.revisar<=today()).map(s=>{const a=DB.animales.find(x=>String(x.id)===String(s.animal));return `<div class="li" data-an2="${s.animal}"><span class="sw" style="background:#d13a2c"></span><div class="t"><b>Revisar ${esc(a?animLbl(a):'animal')}</b> <span class="sub">${esc((SAN.find(x=>x[0]===s.tipo)||SAN[6])[1])}${s.detalle?' · '+esc(s.detalle):''}</span></div><button class="eye" data-sok2="${s.id}">Hecho</button></div>`}).join('')}
    ${ocup.slice(0,4).map(p=>`<div class="li" data-go="hacienda"><span class="sw" style="background:#e98a1a"></span><div class="t"><b>${esc(lbl(p))}</b> <span class="sub">${p.hac.cant} ${esc(p.hac.cat)}</span></div><span class="sub">${between(p.hac.desde,today())} días</span></div>`).join('')||'<div class="li"><div class="t sub">Sin hacienda cargada todavía.</div></div>'}
    ${listos.length?`<div class="li" data-go="lotes"><span class="sw" style="background:#2f9a45"></span><div class="t"><b>Listos para entrar</b> <span class="sub">${listos.map(lbl).map(esc).join(', ')}</span></div></div>`:''}</div>
-  <div class="cards">${NAVS.slice(1).map(([k,t])=>`<button class="card" data-go="${k}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</svg><b>${{mapa:'Mapa y potreros',hacienda:'Hacienda',movs:'Movimientos',lotes:'Lotes',lluvias:'Lluvias'}[k]}</b></button>`).join('')}</div></div>`;
+  <div class="cards">${NAVS.slice(1).map(([k,t])=>`<button class="card" data-go="${k}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</svg><b>${{mapa:'Mapa y potreros',hacienda:'Hacienda y animales',movs:'Movimientos',lotes:'Lotes',lluvias:'Lluvias'}[k]}</b></button>`).join('')}<button class="card" data-go="hist"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>Historial de cambios</b></button></div></div>`;bindAcct();
+  document.querySelectorAll('#v-inicio [data-an2]').forEach(e=>e.onclick=ev=>{if(ev.target.dataset.sok2)return;fichaAnimal(e.dataset.an2)});
+  document.querySelectorAll('#v-inicio [data-sok2]').forEach(e=>e.onclick=()=>{const s=DB.sanidad.find(x=>String(x.id)===e.dataset.sok2);if(s)commit(()=>{s.hecho=true},'Revisión hecha',{noConfirm:true})});
   document.querySelectorAll('#v-inicio [data-go]').forEach(e=>e.onclick=()=>showView(e.dataset.go));
   $('#fotoIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const s=Math.min(1,1400/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);portada=c.toDataURL('image/jpeg',.82);try{localStorage.setItem('lj-portada',portada)}catch(err){toast('La foto es muy pesada')}vInicio()};im.src=URL.createObjectURL(f)}}
 
 /* ---------- HACIENDA ---------- */
-function vHacienda(){const pots=potreros(),ocup=pots.filter(p=>p.hac&&p.hac.cant),cab=ocup.reduce((s,p)=>s+p.hac.cant,0),haG=pots.filter(p=>usoDe(p)==='gan').reduce((s,p)=>s+haOf(p),0);
+const hacTabs=()=>`<div class="seg big2" style="margin-bottom:12px"><button data-ht="rodeos" class="${hacTab==='rodeos'?'on':''}">Rodeos por potrero</button><button data-ht="animales" class="${hacTab==='animales'?'on':''}">Animales (${DB.animales.length})</button></div>`;
+function bindHacTabs(){document.querySelectorAll('[data-ht]').forEach(b=>b.onclick=()=>{hacTab=b.dataset.ht;vHacienda()})}
+function vHacienda(){if(hacTab==='animales'){$('#v-hacienda').innerHTML=`<div class="wrapv">${head('Hacienda')}${hacTabs()}${animalesHtml()}</div>`;bindHacTabs();bindAnimales();return}const pots=potreros(),ocup=pots.filter(p=>p.hac&&p.hac.cant),cab=ocup.reduce((s,p)=>s+p.hac.cant,0),haG=pots.filter(p=>usoDe(p)==='gan').reduce((s,p)=>s+haOf(p),0);
   const vacios=pots.filter(p=>!(p.hac&&p.hac.cant)&&usoDe(p)==='gan');
-  $('#v-hacienda').innerHTML=`<div class="wrapv">${head('Hacienda','Animales por potrero, días de pastoreo y carga.')}
+  $('#v-hacienda').innerHTML=`<div class="wrapv">${head('Hacienda')}${hacTabs()}
   <div class="kv">${statBox(n0(cab),'cabezas')}${statBox(ocup.length,'potreros ocupados')}${statBox(haG?n2(cab/haG,2):'—','cab/ha ganadero')}</div>
   <div class="row"><button class="pri" id="hAdd">＋ Cargar hacienda</button><button id="hMov" ${ocup.length?'':'disabled'}>Mover</button></div>
   ${pots.length?'':'<p class="note">Primero marcá lotes o parcelas en el Mapa: ahí se carga la hacienda.</p>'}
   <h3 class="sec">En pastoreo</h3><div class="list">${ocup.map(p=>{const d=between(p.hac.desde,today()),ha=haOf(p);return `<div class="li"><span class="sw" style="background:${p.pasto?PASTO[p.pasto][1]:'#e98a1a'}"></span><div class="t"><b>${esc(lbl(p))}</b> ${p.nombre?`<span class="sub">${esc(p.nombre)}</span>`:''}<div class="sub">${p.hac.cant} ${esc(p.hac.cat)} · desde ${fDate(p.hac.desde)} · <b>${d} días</b>${ha?` · ${n2(p.hac.cant/ha,2)} cab/ha`:''}</div></div><button class="eye" data-mv="${p.id}">Mover</button><button class="eye" data-out="${p.id}">Sacar</button></div>`}).join('')||'<div class="li"><div class="t sub">No hay hacienda cargada.</div></div>'}</div>
-  <h3 class="sec">Potreros libres</h3><div class="list">${vacios.map(p=>`<div class="li"><span class="sw" style="background:${p.pasto?PASTO[p.pasto][1]:'#9aa394'}"></span><div class="t"><b>${esc(lbl(p))}</b> <span class="sub">${n2(haOf(p))} ha${p.pasto?' · '+PASTO[p.pasto][0]:''}${p.libreDesde?' · '+between(p.libreDesde,today())+' días de descanso':''}</span></div><button class="eye" data-pas="${p.id}">Pasto</button></div>`).join('')||'<div class="li"><div class="t sub">—</div></div>'}</div>
+  <h3 class="sec">Potreros libres</h3><div class="list">${vacios.map(p=>`<div class="li"><span class="sw" style="background:${p.pasto?PASTO[p.pasto][1]:'#9aa394'}"></span><div class="t"><b>${esc(lbl(p))}</b> <span class="sub">${n2(haOf(p))} ha${p.pasto?' · '+PASTO[p.pasto][0]:''}${p.libreDesde?' · '+between(p.libreDesde,today())+' días de descanso':''}</span></div><button class="eye" data-pas="${p.id}">Abrir</button></div>`).join('')||'<div class="li"><div class="t sub">—</div></div>'}</div>
   <h3 class="sec">Últimos movimientos</h3>${movList(DB.movs.slice(-5).reverse())}<div class="row"><button id="hAll">Ver todos los movimientos</button></div></div>`;
-  $('#hAdd').onclick=()=>formCargar();$('#hMov').onclick=()=>formMover(ocup[0]&&ocup[0].id);$('#hAll').onclick=()=>showView('movs');
+  bindHacTabs();$('#hAdd').onclick=()=>formCargar();$('#hMov').onclick=()=>formMover(ocup[0]&&ocup[0].id);$('#hAll').onclick=()=>showView('movs');
   document.querySelectorAll('[data-mv]').forEach(e=>e.onclick=()=>formMover(e.dataset.mv));
   document.querySelectorAll('[data-out]').forEach(e=>e.onclick=()=>formSacar(e.dataset.out));
-  document.querySelectorAll('[data-pas]').forEach(e=>e.onclick=()=>formPasto(e.dataset.pas))}
+  document.querySelectorAll('[data-pas]').forEach(e=>e.onclick=()=>fichaPotrero(e.dataset.pas))}
 function formCargar(pre){const ps=potreros();if(!ps.length){toast('Marcá potreros en el Mapa primero');return}
   sheet(`<h2>Cargar hacienda</h2><label>Potrero<select id="cP">${potOpts(pre)}</select></label>
   <div class="g2"><label>Cabezas<input type="number" id="cN" inputmode="numeric" min="1"></label><label>Categoría<select id="cC">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label></div>
@@ -572,14 +597,12 @@ function vLotes(){const it=DB.items,lim=it.find(i=>i.tipo==='limite'),lotes=it.f
   <div class="kv">${statBox(lim?n2(haOf(lim),0)+' ha':'—','campo total')}${statBox(n2(haU('gan'),0)+' ha','ganadero')}${statBox(n2(haU('agr')+haU('agp'),0)+' ha','agrícola')}${statBox(n2(cal,1)+' ha','callejones')}</div>
   ${lotes.length?'':'<p class="note">Todavía no hay lotes. Marcalos en el Mapa y guardalos como “Lote”.</p>'}
   ${lotes.map(l=>{const ps=parc(l.lote),u=l.uso||'gan',cab=(ps.length?ps:[l]).reduce((s,p)=>s+(p.hac?.cant||0),0);
-    return `<details class="grp" open><summary><span class="chev">▸</span><span class="t">Lote ${esc(l.lote)} <span class="sub">${n2(haOf(l))} ha · ${USOS[u]}${l.pct?' '+l.pct+'%':''}${cab?' · '+cab+' cab.':''}</span></span><button class="eye" data-lu="${l.id}">Editar</button><button class="eye" data-lm="${l.id}">Mapa</button></summary>
-    ${ps.map(p=>`<div class="li"><span class="sw" style="background:${p.pasto?PASTO[p.pasto][1]:'#9aa394'}"></span><div class="t"><b>${esc(lbl(p))}</b> <span class="sub">${n2(haOf(p))} ha${p.pasto?' · '+PASTO[p.pasto][0]:''}</span><div class="sub">${p.hac&&p.hac.cant?p.hac.cant+' '+esc(p.hac.cat)+' · '+between(p.hac.desde,today())+' días':(p.libreDesde?'Descansando '+between(p.libreDesde,today())+' días':'Sin hacienda')}</div></div><button class="eye" data-pas="${p.id}">Pasto</button></div>`).join('')||'<div class="li"><div class="t sub">Sin parcelas. Dividilo desde el Mapa.</div></div>'}</details>`}).join('')}
+    return `<details class="grp" open><summary><span class="chev">▸</span><span class="t">Lote ${esc(l.lote)} <span class="sub">${n2(haOf(l))} ha · ${USOS[u]}${l.pct?' '+l.pct+'%':''}${cab?' · '+cab+' cab.':''}</span></span><button class="eye pri" data-lu="${l.id}">Abrir</button><button class="eye" data-lm="${l.id}">Mapa</button></summary>
+    ${ps.map(p=>`<div class="li"><span class="sw" style="background:${p.pasto?PASTO[p.pasto][1]:'#9aa394'}"></span><div class="t"><b>${esc(lbl(p))}</b> <span class="sub">${n2(haOf(p))} ha${p.pasto?' · '+PASTO[p.pasto][0]:''}</span><div class="sub">${p.hac&&p.hac.cant?p.hac.cant+' '+esc(p.hac.cat)+' · '+between(p.hac.desde,today())+' días':(p.libreDesde?'Descansando '+between(p.libreDesde,today())+' días':'Sin hacienda')}</div></div><button class="eye" data-pas="${p.id}">Abrir</button></div>`).join('')||'<div class="li"><div class="t sub">Sin parcelas. Dividilo desde el Mapa.</div></div>'}</details>`}).join('')}
   <div class="row"><button id="lCopy">Copiar tabla para planilla</button></div></div>`;
-  document.querySelectorAll('[data-pas]').forEach(e=>e.onclick=()=>formPasto(e.dataset.pas));
+  document.querySelectorAll('[data-pas]').forEach(e=>e.onclick=()=>fichaPotrero(e.dataset.pas));
   document.querySelectorAll('[data-lm]').forEach(e=>e.onclick=ev=>{ev.preventDefault();const l=find(e.dataset.lm);showView('mapa');setTimeout(()=>map.fitBounds(L.latLngBounds(l.pts),{padding:[30,30]}),120)});
-  document.querySelectorAll('[data-lu]').forEach(e=>e.onclick=ev=>{ev.preventDefault();const l=find(e.dataset.lu);
-    sheet(`<h2>Lote ${esc(l.lote)}</h2><label>Uso<select id="uU">${Object.entries(USOS).map(([k,v])=>`<option value="${k}" ${(l.uso||'gan')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>% alquiler (si es a porcentaje)<input type="number" id="uP" inputmode="decimal" value="${esc(l.pct||'')}"></label><label>Nombre o nota<input id="uN" value="${esc(l.nombre||'')}"></label><div class="row"><button id="sX">Cancelar</button><button class="pri" id="sOk">Guardar</button></div>`);
-    $('#sX').onclick=closeSheet;$('#sOk').onclick=()=>{const u=$('#uU').value,pc=parseFloat($('#uP').value)||null,nm=$('#uN').value.trim();closeSheet();commit(()=>{l.uso=u;l.pct=pc;l.nombre=nm},'Lote actualizado')}});
+  document.querySelectorAll('[data-lu]').forEach(e=>e.onclick=ev=>{ev.preventDefault();fichaPotrero(e.dataset.lu)});
   $('#lCopy').onclick=async()=>{const rows=[['Lote','Parcela','Uso','% alquiler','Hectáreas','Pasto','Cabezas','Categoría','Desde']];lotes.forEach(l=>{rows.push([l.lote,'',USOS[l.uso||'gan'],l.pct||'',n2(haOf(l),2),'','','','']);parc(l.lote).forEach(p=>rows.push([p.lote,p.parcela,'','',n2(haOf(p),2),p.pasto?PASTO[p.pasto][0]:'',p.hac?.cant||'',p.hac?.cat||'',p.hac?.desde||'']))});
     try{await navigator.clipboard.writeText(rows.map(r=>r.join('\t')).join('\n'));toast('Copiada: pegala en una planilla')}catch(e){toast('No se pudo copiar')}}}
 
@@ -596,6 +619,167 @@ function vLluvias(){const ls=[...DB.lluvias].sort((a,b)=>b.fecha.localeCompare(a
   document.querySelectorAll('[data-ldel]').forEach(e=>e.onclick=()=>{if(!e.dataset.c){e.dataset.c=1;e.textContent='¿Seguro?';return}commit(()=>DB.lluvias=DB.lluvias.filter(l=>String(l.id)!==e.dataset.ldel),'Registro borrado')})}
 
 
+/* ====================== SINCRONIZACIÓN (Firebase) ====================== */
+const FB_CONFIG={"apiKey":"AIzaSyAXUF7H2USfn7BYR4su6JBQCmUkWeEkkLk","authDomain":"los-juanes-campo.firebaseapp.com","projectId":"los-juanes-campo","storageBucket":"los-juanes-campo.firebasestorage.app","messagingSenderId":"1013736133718","appId":"1:1013736133718:web:a791207924939ffb60d7f7"};
+const ALLOWED=['isidromacazaga@gmail.com','jmmacazaga1973@gmail.com'];
+const NOMBRES={'isidromacazaga@gmail.com':'Isidro','jmmacazaga1973@gmail.com':'Papá'};
+const SCOLS=['items','puntos','movs','lluvias','animales','sanidad'];
+SCOLS.forEach(c=>DB[c]=DB[c]||[]);
+let fs=null,user=null,cloud=false,unsubs=[],HIST=[],syncState='local';
+const camp=()=>fs.collection('campos').doc('losjuanes');
+const quien=e=>NOMBRES[e]||e||'—';
+const clean=o=>JSON.parse(JSON.stringify(o));
+function toFS(o){const x=clean(o);delete x.id;if(x.pts)x.pts=x.pts.map(p=>({la:p[0],lo:p[1]}));if(x.ll)x.ll={la:x.ll[0],lo:x.ll[1]};return x}
+function fromFS(id,o){const x={...o,id:/^\d+$/.test(id)?Number(id):id};if(x.pts)x.pts=x.pts.map(p=>[p.la,p.lo]);if(x.ll&&x.ll.la!==undefined)x.ll=[x.ll.la,x.ll.lo];delete x._by;delete x._at;return x}
+function diffDB(a,b){const out=[];SCOLS.forEach(c=>{const A=new Map((a[c]||[]).filter(x=>x.id!=='limite-fijo').map(x=>[String(x.id),x])),B=new Map((b[c]||[]).filter(x=>x.id!=='limite-fijo').map(x=>[String(x.id),x]));
+  B.forEach((v,k)=>{if(!A.has(k))out.push({c,id:k,t:'add',antes:null,despues:v});else if(JSON.stringify(A.get(k))!==JSON.stringify(v))out.push({c,id:k,t:'mod',antes:A.get(k),despues:v})});
+  A.forEach((v,k)=>{if(!B.has(k))out.push({c,id:k,t:'del',antes:v,despues:null})})});return out}
+const nomCol={items:'zona',puntos:'punto',movs:'movimiento',lluvias:'lluvia',animales:'animal',sanidad:'registro sanitario'};
+function descr(d){const o=d.despues||d.antes||{};let n=d.c==='items'?lbl(o):d.c==='animales'?('Caravana '+(o.caravana||'s/n')):d.c==='puntos'?(o.nombre||(PT[o.tipo]||PT.otro)[0]):d.c==='lluvias'?(o.mm+' mm'):d.c==='movs'?(o.cant+' '+o.cat+' '+o.de+' → '+o.a):(o.tipo||'');
+  return ({add:'Nuevo',mod:'Cambio en',del:'Borrado'}[d.t])+' '+nomCol[d.c]+': '+n}
+async function pushDiff(diff,msg){if(!cloud||!diff.length)return;try{const b=fs.batch(),ts=firebase.firestore.FieldValue.serverTimestamp();
+  diff.forEach(d=>{const r=camp().collection(d.c).doc(d.id);if(d.t==='del')b.delete(r);else b.set(r,{...toFS(d.despues),_by:user.email,_at:ts})});
+  b.set(camp().collection('historial').doc(),{quien:user.email,cuando:ts,msg:msg||descr(diff[0]),cambios:diff.slice(0,40).map(d=>({c:d.c,id:d.id,t:d.t,txt:descr(d),antes:d.antes?JSON.stringify(d.antes).slice(0,60000):null,despues:d.despues?JSON.stringify(d.despues).slice(0,60000):null}))});
+  await b.commit()}catch(e){toast('No se pudo sincronizar: '+(e.code||e.message))}}
+const save=()=>{try{localStorage.setItem('lj-data',JSON.stringify(DB))}catch(e){toast('No se pudo guardar en el dispositivo')}};
+let confirmOpen=false;
+function commit(fn,msg,o={}){const before=JSON.stringify(DB);fn();ensureFijo();const diff=diffDB(JSON.parse(before),DB);
+  const apply=()=>{hist.push(before);if(hist.length>40)hist.shift();save();drawPlan();if(view!=='mapa')renderView();if(msg)toast(msg);pushDiff(diff,msg)};
+  if(!diff.length){drawPlan();return}
+  const risky=diff.some(d=>d.t==='del'||(d.t==='mod'&&d.c==='items'&&['pts','tipo','lote','parcela'].some(k=>JSON.stringify(d.antes[k])!==JSON.stringify(d.despues[k]))));
+  if(!risky||o.noConfirm)return apply();
+  const after=JSON.stringify(DB);DB=JSON.parse(before);
+  confirmOpen=true;
+  sheet(`<h2>¿Confirmás este cambio?</h2><div class="list">${diff.slice(0,8).map(d=>`<div class="li"><span class="sw" style="background:${d.t==='del'?'#d13a2c':'#1f6fb8'}"></span><div class="t">${esc(descr(d))}</div></div>`).join('')}${diff.length>8?`<div class="li"><div class="t sub">…y ${diff.length-8} más</div></div>`:''}</div>
+  <p class="note">${cloud?'Se guarda para todos y queda anotado en el historial con tu nombre.':'Se guarda en este dispositivo.'}</p><div class="row"><button id="cfNo">Cancelar</button><button class="pri" id="cfOk">Confirmar</button></div>`);
+  $('#cfOk').onclick=()=>{confirmOpen=false;closeSheet();DB=JSON.parse(after);apply()};
+  $('#cfNo').onclick=()=>{confirmOpen=false;closeSheet();drawPlan();if(view!=='mapa')renderView();else panel();toast('Cambio cancelado')}}
+function undo(){if(!hist.length){toast('No hay cambios para deshacer');return}const prev=JSON.parse(hist[hist.length-1]);const diff=diffDB(DB,prev);
+  confirmOpen=true;sheet(`<h2>¿Deshacer el último cambio?</h2><div class="list">${diff.slice(0,6).map(d=>`<div class="li"><div class="t">${esc(descr(d))}</div></div>`).join('')}</div><div class="row"><button id="cfNo">Cancelar</button><button class="pri" id="cfOk">Deshacer</button></div>`);
+  $('#cfNo').onclick=()=>{confirmOpen=false;closeSheet()};
+  $('#cfOk').onclick=()=>{confirmOpen=false;closeSheet();hist.pop();DB=prev;ensureFijo();save();form=null;editId=null;ptEdit=null;drawPlan();panel();if(view!=='mapa')renderView();pushDiff(diff,'Deshacer último cambio');toast('Cambio deshecho')}}
+function busy(){const a=document.activeElement;return confirmOpen||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))||$('#sheet').classList.contains('show')}
+let rT=0;function remoteRender(){clearTimeout(rT);rT=setTimeout(()=>{ensureFijo();save();drawPlan();if(busy())return;if(view==='mapa'){if(!form&&ptEdit==null)panel()}else renderView()},250)}
+function setSync(s){syncState=s;const e=document.getElementById('syncChip');if(e)e.innerHTML=syncTxt()}
+const syncTxt=()=>syncState==='ok'?`<span class="dotok"></span>Sincronizado · ${esc(quien(user&&user.email))}`:syncState==='off'?'<span class="dotoff"></span>Sin conexión: se guarda y se sube después':syncState==='deny'?'Esta cuenta no tiene permiso':'Solo en este dispositivo';
+function startCloud(){if(cloud)return;cloud=true;setSync('ok');
+  camp().collection('items').limit(1).get().then(s=>{const local=DB.items.filter(i=>i.id!=='limite-fijo').length+DB.puntos.length+DB.movs.length+DB.lluvias.length+DB.animales.length;
+    if(local&&!localStorage.getItem('lj-migrado-'+user.uid)){const ids=new Set();offerUpload(s.empty)}subscribe()}).catch(e=>{toast('No se pudo leer la base: '+e.code);subscribe()})}
+function offerUpload(empty){const n=DB.items.filter(i=>i.id!=='limite-fijo').length,p=DB.puntos.length;
+  confirmOpen=true;sheet(`<h2>Subir lo de este dispositivo</h2><p>Encontré datos guardados en este ${isMob()?'celular':'equipo'}: ${n} zonas/lotes, ${p} puntos${DB.animales.length?', '+DB.animales.length+' animales':''}.</p><p class="note">${empty?'La base compartida está vacía: si los subís, quedan para todos.':'Se suman a lo que ya hay en la base compartida (lo que ya esté no se duplica).'}</p><div class="row"><button id="upNo">Ahora no</button><button class="pri" id="upOk">Subir</button></div>`);
+  $('#upNo').onclick=()=>{confirmOpen=false;closeSheet()};
+  $('#upOk').onclick=async()=>{confirmOpen=false;closeSheet();const local=clean(DB);await pushDiff(diffDB({},local),'Carga inicial desde '+(isMob()?'celular':'compu'));localStorage.setItem('lj-migrado-'+user.uid,'1');toast('Datos subidos')}}
+function subscribe(){unsubs.forEach(u=>u());unsubs=[];
+  SCOLS.forEach(c=>unsubs.push(camp().collection(c).onSnapshot({includeMetadataChanges:true},s=>{DB[c]=s.docs.map(d=>fromFS(d.id,d.data()));setSync(s.metadata.fromCache?'off':'ok');remoteRender()},e=>{setSync(e.code==='permission-denied'?'deny':'off')})));
+  unsubs.push(camp().collection('historial').orderBy('cuando','desc').limit(150).onSnapshot(s=>{HIST=s.docs.map(d=>({id:d.id,...d.data()}));if(view==='hist'&&!busy())renderView()}))}
+function stopCloud(){unsubs.forEach(u=>u());unsubs=[];cloud=false;setSync('local')}
+function initFB(){if(!FB_CONFIG||!window.firebase){return}firebase.initializeApp(FB_CONFIG);fs=firebase.firestore();
+  try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+  firebase.auth().getRedirectResult().catch(e=>toast('No se pudo entrar: '+e.code));
+  firebase.auth().onAuthStateChanged(u=>{user=u;if(u&&ALLOWED.includes((u.email||'').toLowerCase()))startCloud();else{stopCloud();if(u){setSync('deny');toast('La cuenta '+u.email+' no tiene permiso')}}if(view!=='mapa')renderView()})}
+function login(){if(!window.firebase||!FB_CONFIG){toast('La sincronización todavía no está activada');return}const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+  firebase.auth().signInWithPopup(p).catch(e=>{if(/popup|operation-not-supported|web-storage/.test(e.code))firebase.auth().signInWithRedirect(p);else if(e.code!=='auth/cancelled-popup-request'&&e.code!=='auth/popup-closed-by-user')toast('No se pudo entrar ('+e.code+')')})}
+function logout(){firebase.auth().signOut()}
+const acctHtml=()=>FB_CONFIG?(user&&cloud?`<div class="acct"><span id="syncChip">${syncTxt()}</span><button class="eye" id="bOut">Salir</button></div>`:`<div class="acct"><span>${user?'Esta cuenta no tiene permiso.':'Entrá para ver y guardar los datos compartidos.'}</span><button class="pri" id="bIn">Entrar con Google</button></div>`):'';
+function bindAcct(){const i=$('#bIn'),o=$('#bOut');if(i)i.onclick=login;if(o)o.onclick=()=>{if(o.dataset.c)logout();else{o.dataset.c=1;o.textContent='¿Salir?'}}}
+
+/* ====================== FICHA SIMPLE DE POTRERO ====================== */
+function fichaPotrero(id){const p=find(id);if(!p)return;
+  if(p.tipo==='limite'){sheet(`<h2>Establecimiento Los Juanes</h2><p class="big" style="font-size:34px">${n2(haOf(p),2)} ha</p><p class="sub">Perímetro fijo del campo · ${fm(perim(p.pts))} de alambre</p><div class="row"><button id="sX">Cerrar</button></div>`);$('#sX').onclick=closeSheet;return}
+  const isLote=p.tipo==='lote',isPot=p.tipo==='lote'||p.tipo==='parcela',u=usoDe(p),h=p.hac&&p.hac.cant?p.hac:null,ha=haOf(p);
+  const parcs=isLote?DB.items.filter(i=>i.tipo==='parcela'&&String(i.lote)===String(p.lote)):[];
+  sheet(`<div class="fhead"><span class="sw" style="width:22px;height:22px;background:${colorOf(p)}"></span><div><h2 style="margin:0">${esc(lbl(p))}</h2><div class="sub">${esc(p.nombre||'')}${p.nombre?' · ':''}${n2(ha,2)} ha</div></div></div>
+  ${isLote?`<label>Uso del lote</label><div class="seg big2">${Object.entries(USOS).filter(([k])=>k!=='otr').map(([k,v])=>`<button data-us="${k}" class="${u===k?'on':''}">${v}</button>`).join('')}</div>`:''}
+  ${isPot&&u==='gan'&&!parcs.length?`<label>Estado del pasto</label><div class="est">${Object.entries(PASTO).map(([k,v])=>`<button data-fp="${k}" style="border-color:${v[1]};${p.pasto===k?'background:'+v[1]+';color:#fff':''}">${v[0]}</button>`).join('')}</div>
+   <label>Hacienda</label><div class="hbox">${h?`<b>${h.cant} ${esc(h.cat)}</b><span class="sub"> · desde ${fDate(h.desde)} · ${between(h.desde,today())} días</span>`:'<span class="sub">Sin animales ahora</span>'}</div>
+   <div class="row">${h?'<button class="pri" id="fMv">Mover a otro potrero</button><button id="fOut">Salieron</button>':''}<button ${h?'':'class="pri"'} id="fIn">Entraron animales</button></div>`:''}
+  ${parcs.length?`<label>Parcelas</label><div class="list">${parcs.sort(byLbl).map(q=>`<div class="li" data-fq="${q.id}" style="cursor:pointer"><span class="sw" style="background:${colorOf(q)}"></span><div class="t"><b>${esc(lbl(q))}</b> <span class="sub">${n2(haOf(q))} ha${q.hac&&q.hac.cant?' · '+q.hac.cant+' cab.':''}</span></div><span class="sub">›</span></div>`).join('')}</div>`:''}
+  ${u!=='gan'&&isLote?`<label>% de alquiler</label><div class="g2"><input type="number" id="fPct" inputmode="decimal" value="${esc(p.pct||'')}" placeholder="Ej: 30"><button id="fPctOk">Guardar %</button></div>`:''}
+  <div class="row" style="margin-top:14px"><button id="fMap">Ver en el mapa</button><button id="fEd">Nombre y forma</button></div>
+  <div class="row"><button id="sX">Cerrar</button></div>`);
+  $('#sX').onclick=closeSheet;
+  document.querySelectorAll('[data-us]').forEach(b=>b.onclick=()=>{const v=b.dataset.us;commit(()=>{p.uso=v},'Uso del lote '+p.lote+': '+USOS[v],{noConfirm:true});fichaPotrero(id)});
+  document.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{const v=b.dataset.fp;commit(()=>{p.pasto=v;if(v==='listo'&&!(p.hac&&p.hac.cant))p.libreDesde=p.libreDesde||today()},lbl(p)+': '+PASTO[v][0],{noConfirm:true});fichaPotrero(id)});
+  document.querySelectorAll('[data-fq]').forEach(e=>e.onclick=()=>fichaPotrero(e.dataset.fq));
+  const on=(i,f)=>{const e=document.getElementById(i);if(e)e.onclick=f};
+  on('fIn',()=>formCargar(p.id));on('fMv',()=>formMover(p.id));on('fOut',()=>formSacar(p.id));
+  on('fPctOk',()=>{const v=parseFloat($('#fPct').value)||null;commit(()=>{p.pct=v},'Alquiler lote '+p.lote+': '+(v||0)+'%',{noConfirm:true});toast('Guardado')});
+  on('fMap',()=>{closeSheet();showView('mapa');setTimeout(()=>map.fitBounds(L.latLngBounds(p.pts),{padding:[30,30]}),150)});
+  on('fEd',()=>{closeSheet();showView('mapa');setTimeout(()=>{map.fitBounds(L.latLngBounds(p.pts),{padding:[30,30]});openEdit(p.id)},150)})}
+
+/* ====================== ANIMALES (caravanas, fotos, sanidad) ====================== */
+const RAZAS=['Angus negro','Angus colorado','Hereford','Braford','Brangus','Cruza','Otra'];
+const SAN=[['vacuna','Vacuna'],['tratamiento','Tratamiento / cura'],['servicio','Inseminación / servicio'],['tacto','Tacto / preñez'],['parto','Parto'],['pesada','Pesada'],['otro','Otro']];
+let hacTab='rodeos',animQ='';
+function compressImg(file,max,q){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',q));URL.revokeObjectURL(im.src)};im.onerror=no;im.src=URL.createObjectURL(file)})}
+function pickPhoto(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const full=await compressImg(f,1100,.72),thumb=await compressImg(f,260,.7);cb(full,thumb)}catch(e){toast('No se pudo leer la foto')}};i.click()}
+async function saveFoto(animalId,full,thumb,nota){if(!cloud){toast('Las fotos de seguimiento se guardan cuando entrás con Google. Quedó como foto principal.');return}
+  try{await camp().collection('fotos').add({animal:String(animalId),fecha:today(),data:full,thumb,nota:nota||'',quien:user.email,cuando:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){toast('No se pudo subir la foto: '+e.code)}}
+const animLbl=a=>(a.caravana?'#'+a.caravana:'Sin caravana')+(a.nombre?' · '+a.nombre:'');
+function animalesHtml(){const q=animQ.trim().toLowerCase();const list=DB.animales.filter(a=>!q||[a.caravana,a.nombre,a.raza,a.color,a.cat].join(' ').toLowerCase().includes(q)).sort((a,b)=>String(a.caravana||'').localeCompare(String(b.caravana||''),'es',{numeric:true}));
+  return `<div class="row"><button class="pri" id="aNew">＋ Animal (con foto)</button></div><input id="aQ" placeholder="Buscar por caravana, raza, color…" value="${esc(animQ)}" style="margin-bottom:8px">
+  <div class="list">${list.map(a=>{const pot=a.potrero&&find(a.potrero),pend=DB.sanidad.filter(s=>String(s.animal)===String(a.id)&&s.revisar&&!s.hecho&&s.revisar<=today()).length;
+    return `<div class="li" data-an="${a.id}" style="cursor:pointer">${a.thumb?`<img class="th" src="${a.thumb}" alt="">`:'<span class="th ph">🐄</span>'}<div class="t"><b>${esc(animLbl(a))}</b><div class="sub">${esc([a.cat,a.raza,a.color].filter(Boolean).join(' · '))}${pot?' · '+esc(lbl(pot)):''}</div></div>${pend?'<span class="badge">Revisar</span>':''}<span class="sub">›</span></div>`}).join('')||'<div class="li"><div class="t sub">Todavía no hay animales cargados. Tocá “＋ Animal” y sacale una foto.</div></div>'}</div>`}
+function bindAnimales(){const n=$('#aNew');if(n)n.onclick=()=>formAnimal();const q=$('#aQ');if(q)q.oninput=()=>{animQ=q.value;const pos=q.selectionStart;vHacienda();const q2=$('#aQ');q2.focus();q2.setSelectionRange(pos,pos)};
+  document.querySelectorAll('[data-an]').forEach(e=>e.onclick=()=>fichaAnimal(e.dataset.an))}
+function formAnimal(id){const a=id?DB.animales.find(x=>String(x.id)===String(id)):{cat:'Vacas',sexo:'H'};let thumb=a.thumb||null,full=null;
+  const madres=DB.animales.filter(x=>x.sexo==='H'&&String(x.id)!==String(id));
+  sheet(`<h2>${id?'Editar animal':'Nuevo animal'}</h2>
+  <div class="fotobox" id="aFoto">${thumb?`<img src="${thumb}" alt="">`:'<span>📷 Tocá para sacar una foto</span>'}</div>
+  <div class="g2"><label>N° de caravana<input id="aCar" inputmode="numeric" value="${esc(a.caravana||'')}" placeholder="Ej: 1234"></label><label>Nombre o seña<input id="aNom" value="${esc(a.nombre||'')}" placeholder="Opcional"></label>
+  <label>Categoría<select id="aCat">${CATS.filter(c=>c!=='Mixto').map(c=>`<option ${a.cat===c?'selected':''}>${c}</option>`).join('')}</select></label>
+  <label>Sexo<select id="aSex"><option value="H" ${a.sexo==='H'?'selected':''}>Hembra</option><option value="M" ${a.sexo==='M'?'selected':''}>Macho</option></select></label>
+  <label>Raza<select id="aRaz"><option value=""></option>${RAZAS.map(r=>`<option ${a.raza===r?'selected':''}>${r}</option>`).join('')}</select></label>
+  <label>Color / pelaje<input id="aCol" value="${esc(a.color||'')}" placeholder="Ej: negro, colorado"></label>
+  <label>Madre<select id="aMad"><option value="">—</option>${madres.map(m=>`<option value="${m.id}" ${String(a.madre)===String(m.id)?'selected':''}>${esc(animLbl(m))}</option>`).join('')}</select></label>
+  <label>Potrero<select id="aPot"><option value="">—</option>${potreros().map(p=>`<option value="${p.id}" ${String(a.potrero)===String(p.id)?'selected':''}>${esc(lbl(p))}</option>`).join('')}</select></label>
+  <label>Nacimiento<input type="date" id="aNac" value="${esc(a.nac||'')}"></label><label>Estado general<select id="aEst">${['','Bueno','Regular','Malo'].map(s=>`<option ${a.estado===s?'selected':''}>${s}</option>`).join('')}</select></label></div>
+  <label>Notas<input id="aNot" value="${esc(a.notas||'')}" placeholder="Señas, observaciones"></label>
+  <div class="row"><button id="sX">Cancelar</button><button class="pri" id="sOk">Guardar</button></div>${id?'<div class="row"><button class="dang" id="aDel">Dar de baja / borrar</button></div>':''}`);
+  $('#aFoto').onclick=()=>pickPhoto((f,t)=>{full=f;thumb=t;$('#aFoto').innerHTML=`<img src="${t}" alt="">`});
+  $('#sX').onclick=closeSheet;
+  $('#sOk').onclick=()=>{const g=i=>$('#'+i).value.trim();const o={...a,id:a.id||Date.now(),caravana:g('aCar'),nombre:g('aNom'),cat:g('aCat'),sexo:g('aSex'),raza:g('aRaz'),color:g('aCol'),madre:g('aMad')||null,potrero:g('aPot')||null,nac:g('aNac')||null,estado:g('aEst'),notas:g('aNot'),thumb:thumb||null,alta:a.alta||today()};
+    if(!o.caravana&&!o.nombre&&!thumb){toast('Poné al menos la caravana o una foto');return}
+    if(o.caravana&&DB.animales.some(x=>x.caravana===o.caravana&&String(x.id)!==String(o.id))){toast('Ya hay un animal con la caravana '+o.caravana);return}
+    closeSheet();commit(()=>{const k=DB.animales.findIndex(x=>String(x.id)===String(o.id));k<0?DB.animales.push(o):DB.animales[k]=o},(id?'Actualizado ':'Nuevo animal ')+animLbl(o));if(full)saveFoto(o.id,full,thumb,'Foto de alta')};
+  const d=$('#aDel');if(d)d.onclick=()=>{closeSheet();commit(()=>{DB.animales=DB.animales.filter(x=>String(x.id)!==String(id))},'Baja de '+animLbl(a))}}
+async function fichaAnimal(id){const a=DB.animales.find(x=>String(x.id)===String(id));if(!a)return;const pot=a.potrero&&find(a.potrero),mad=a.madre&&DB.animales.find(x=>String(x.id)===String(a.madre)),hijos=DB.animales.filter(x=>String(x.madre)===String(a.id));
+  const san=DB.sanidad.filter(s=>String(s.animal)===String(a.id)).sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||''));
+  sheet(`<div class="fhead">${a.thumb?`<img class="th big" src="${a.thumb}" alt="">`:''}<div><h2 style="margin:0">${esc(animLbl(a))}</h2><div class="sub">${esc([a.cat,a.sexo==='M'?'Macho':'Hembra',a.raza,a.color].filter(Boolean).join(' · '))}</div><div class="sub">${pot?'En '+esc(lbl(pot)):''}${a.nac?' · nació '+fDate(a.nac):''}${a.estado?' · estado '+esc(a.estado):''}</div></div></div>
+  ${mad?`<p class="sub">Madre: <a href="#" data-goa="${mad.id}">${esc(animLbl(mad))}</a></p>`:''}${hijos.length?`<p class="sub">Crías: ${hijos.map(h=>`<a href="#" data-goa="${h.id}">${esc(animLbl(h))}</a>`).join(', ')}</p>`:''}
+  ${a.notas?`<p class="note">${esc(a.notas)}</p>`:''}
+  <div class="row"><button class="pri" id="faFoto">📷 Foto de seguimiento</button><button id="faSan">＋ Sanidad / evento</button></div>
+  <label>Seguimiento con fotos</label><div class="fotos" id="faFotos"><span class="sub">${cloud?'Cargando…':'Entrá con Google para ver y guardar fotos de seguimiento.'}</span></div>
+  <label>Sanidad y eventos</label><div class="list">${san.map(s=>`<div class="li"><span class="sw" style="background:${s.revisar&&!s.hecho?(s.revisar<=today()?'#d13a2c':'#e98a1a'):'#2f9a45'}"></span><div class="t"><b>${esc((SAN.find(x=>x[0]===s.tipo)||SAN[6])[1])}</b> · ${fDate(s.fecha)}<div class="sub">${esc(s.detalle||'')}${s.revisar?' · revisar el '+fDate(s.revisar)+(s.hecho?' (hecho)':''):''}</div></div>${s.revisar&&!s.hecho?`<button class="eye" data-sok="${s.id}">Hecho</button>`:''}</div>`).join('')||'<div class="li"><div class="t sub">Sin registros.</div></div>'}</div>
+  <div class="row"><button id="faEd">Editar datos</button><button id="sX">Cerrar</button></div>`);
+  $('#sX').onclick=closeSheet;$('#faEd').onclick=()=>formAnimal(a.id);$('#faSan').onclick=()=>formSanidad(a.id);
+  document.querySelectorAll('[data-goa]').forEach(e=>e.onclick=ev=>{ev.preventDefault();fichaAnimal(e.dataset.goa)});
+  document.querySelectorAll('[data-sok]').forEach(e=>e.onclick=()=>{const s=DB.sanidad.find(x=>String(x.id)===e.dataset.sok);commit(()=>{s.hecho=true},'Hecho: '+((SAN.find(x=>x[0]===s.tipo)||SAN[6])[1])+' '+animLbl(a),{noConfirm:true});fichaAnimal(a.id)});
+  $('#faFoto').onclick=()=>pickPhoto(async(f,t)=>{toast('Subiendo foto…');if(!cloud){commit(()=>{a.thumb=t},'Foto de '+animLbl(a),{noConfirm:true});fichaAnimal(a.id);return}await saveFoto(a.id,f,t,'');commit(()=>{a.thumb=t},'Foto nueva de '+animLbl(a),{noConfirm:true});fichaAnimal(a.id)});
+  if(cloud){try{const s=await camp().collection('fotos').where('animal','==',String(a.id)).get();const fs_=s.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||''));const box=$('#faFotos');if(!box)return;
+    box.innerHTML=fs_.length?fs_.map(f=>`<figure data-full="${f.id}"><img src="${f.thumb}" alt=""><figcaption>${fDate(f.fecha)}</figcaption></figure>`).join(''):'<span class="sub">Sin fotos todavía.</span>';
+    box.querySelectorAll('[data-full]').forEach(e=>e.onclick=()=>{const f=fs_.find(x=>x.id===e.dataset.full);const ov=document.createElement('div');ov.className='ovimg';ov.innerHTML=`<img src="${f.data}" alt=""><p>${fDate(f.fecha)} · ${esc(quien(f.quien))}${f.nota?' · '+esc(f.nota):''}</p>`;ov.onclick=()=>ov.remove();document.body.appendChild(ov)})}catch(e){const box=$('#faFotos');if(box)box.innerHTML='<span class="sub">No se pudieron cargar las fotos.</span>'}}}
+function formSanidad(animalId){sheet(`<h2>Sanidad / evento</h2><label>Qué se hizo</label><div class="seg">${SAN.map(([k,v],i)=>`<button data-st="${k}" class="${i===0?'on':''}">${v}</button>`).join('')}</div>
+  <div class="g2"><label>Fecha<input type="date" id="sF" value="${today()}"></label><label>Recordarme revisar el<input type="date" id="sR"></label></div>
+  <label>Detalle<input id="sD" placeholder="Ej: aftosa, curado de renguera, otitis — gotas"></label>
+  <div class="row"><button id="sX">Cancelar</button><button class="pri" id="sOk">Guardar</button></div>`);
+  let tipo='vacuna';document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{tipo=b.dataset.st;document.querySelectorAll('[data-st]').forEach(x=>x.classList.toggle('on',x===b))});
+  $('#sX').onclick=()=>fichaAnimal(animalId);
+  $('#sOk').onclick=()=>{const o={id:Date.now(),animal:String(animalId),tipo,fecha:$('#sF').value||today(),revisar:$('#sR').value||null,detalle:$('#sD').value.trim(),hecho:false};const a=DB.animales.find(x=>String(x.id)===String(animalId));
+    commit(()=>DB.sanidad.push(o),((SAN.find(x=>x[0]===tipo)||SAN[6])[1])+' · '+(a?animLbl(a):''));fichaAnimal(animalId)}}
+
+/* ====================== HISTORIAL ====================== */
+function vHist(){const el=$('#v-hist');
+  el.innerHTML=`<div class="wrapv">${head('Historial de cambios','Quién cambió qué y cuándo. Cualquier cambio se puede volver atrás.')}${acctHtml()}
+  ${!cloud?'<p class="note">El historial compartido aparece cuando entrás con Google.</p>':''}
+  <div class="list">${HIST.map(h=>{const t=h.cuando&&h.cuando.toDate?h.cuando.toDate():null;return `<div class="li"><span class="sw" style="background:${h.quien===ALLOWED[1]?'#8a4fd8':'#1f6fb8'}"></span><div class="t"><b>${esc(h.msg||'Cambio')}</b><div class="sub">${esc(quien(h.quien))} · ${t?t.toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'enviando…'}${h.revertido?' · revertido':''}</div></div>${h.cambios&&h.cambios.length&&!h.revertido?`<button class="eye" data-rev="${h.id}">Volver atrás</button>`:''}</div>`}).join('')||'<div class="li"><div class="t sub">Sin cambios registrados todavía.</div></div>'}</div></div>`;
+  bindAcct();
+  el.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>{const h=HIST.find(x=>x.id===b.dataset.rev);if(!h)return;
+    confirmOpen=true;sheet(`<h2>¿Volver atrás este cambio?</h2><p><b>${esc(h.msg)}</b></p><div class="list">${h.cambios.map(c=>`<div class="li"><div class="t">${esc(c.txt)}</div></div>`).join('')}</div><p class="note">Se restaura cómo estaba antes. Queda anotado en el historial.</p><div class="row"><button id="cfNo">Cancelar</button><button class="pri" id="cfOk">Volver atrás</button></div>`);
+    $('#cfNo').onclick=()=>{confirmOpen=false;closeSheet()};
+    $('#cfOk').onclick=async()=>{confirmOpen=false;closeSheet();const before=clean(DB);h.cambios.forEach(c=>{const arr=DB[c.c];if(!arr)return;const k=arr.findIndex(x=>String(x.id)===String(c.id));if(c.antes){const v=JSON.parse(c.antes);k<0?arr.push(v):arr[k]=v}else if(k>=0)arr.splice(k,1)});
+      const diff=diffDB(before,DB);save();drawPlan();await pushDiff(diff,'Volver atrás: '+h.msg);try{await camp().collection('historial').doc(h.id).update({revertido:true})}catch(e){}toast('Cambio revertido')}})}
+
 /* panel redimensionable (celular) */
 function setPH(h){h=Math.max(140,Math.min(window.innerHeight*.85,h));document.documentElement.style.setProperty('--ph',h+'px');map.invalidateSize()}
 {const g=$('#grip');let y0=null,h0=0;
@@ -603,7 +787,7 @@ function setPH(h){h=Math.max(140,Math.min(window.innerHeight*.85,h));document.do
  g.addEventListener('pointermove',e=>{if(y0!=null)setPH(h0+(y0-e.clientY))});g.addEventListener('pointerup',()=>y0=null);}
 window.addEventListener('resize',()=>map.invalidateSize());
 
-drawPlan();drawWork();panel();showGps();showView(view);
+drawPlan();drawWork();panel();showGps();showView(view);initFB();
 const lim0=DB.items.find(i=>i.tipo==='limite');if(lim0)map.fitBounds(L.latLngBounds(lim0.pts),{padding:[20,20]});
 }
 
