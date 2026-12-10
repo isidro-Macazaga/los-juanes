@@ -714,7 +714,7 @@ function initFB(){if(!FB_CONFIG||!window.firebase){return}firebase.initializeApp
 function login(){if(!window.firebase||!FB_CONFIG){toast('La sincronización todavía no está activada');return}const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
   firebase.auth().signInWithPopup(p).catch(e=>{if(/popup|operation-not-supported|web-storage/.test(e.code))firebase.auth().signInWithRedirect(p);else if(e.code!=='auth/cancelled-popup-request'&&e.code!=='auth/popup-closed-by-user')toast('No se pudo entrar ('+e.code+')')})}
 function logout(){firebase.auth().signOut()}
-const acctHtml=()=>FB_CONFIG?(user&&cloud?`<div class="acct"><span id="syncChip">${syncTxt()}</span><button class="eye" id="bOut">Salir</button></div>`:`<div class="acct"><span>${user?'Esta cuenta no tiene permiso.':'Entrá para ver y guardar los datos compartidos.'}</span><button class="pri" id="bIn">Entrar con Google</button></div>`):'';
+const acctHtml=()=>FB_CONFIG?(user&&cloud?`<div class="acct"><span id="syncChip">${syncTxt()}</span><button class="eye" id="bOut">Salir</button></div>`:`<div class="acct"><span>${user?'La cuenta <b>'+esc(user.email||'')+'</b> no tiene permiso. Tocá “Usar otra cuenta”.':'Entrá para ver y guardar los datos compartidos.'}</span>${user?'<button class="eye" id="bOut">Salir</button>':''}<button class="pri" id="bIn">${user?'Usar otra cuenta':'Entrar con Google'}</button></div>`):'';
 function bindAcct(){const i=$('#bIn'),o=$('#bOut');if(i)i.onclick=login;if(o)o.onclick=()=>{if(o.dataset.c)logout();else{o.dataset.c=1;o.textContent='¿Salir?'}}}
 
 /* ====================== FICHA SIMPLE DE POTRERO ====================== */
@@ -999,7 +999,7 @@ const lim0=DB.items.find(i=>i.tipo==='limite');if(lim0)map.fitBounds(L.latLngBou
 
 
 /* ---------- auto-actualización: si publico una versión nueva, la app se recarga sola ---------- */
-const APP_VER='2026-12-09-r4';
+const APP_VER='2026-12-09-r5';
 async function chequearVersion(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
   const libre=()=>!busy()&&!form&&ptEdit==null&&!watch&&!corners.length&&!med.length&&!div&&!nav;
   if(libre()){toast('Actualizando la app…');setTimeout(()=>location.reload(),800)}else if(!document.getElementById('updBar')){const b=document.createElement('div');b.id='updBar';b.innerHTML='Hay una versión nueva de la app <button>Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){}}
