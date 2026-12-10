@@ -136,6 +136,10 @@ button.eye.pri{background:var(--gan);color:#fff;border-color:var(--gan)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .leyenda{background:rgba(20,24,20,.82);color:#fff;border-radius:10px;padding:6px 9px;font:12px/1.5 system-ui,sans-serif;pointer-events:none;margin-bottom:22px!important}
 .leyenda i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(255,255,255,.5)}
+.selbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#24301f;border-radius:10px;padding:8px;margin-bottom:8px}.selbar b{flex:1}
+.chk{width:24px;height:24px;border-radius:6px;border:2px solid #6b7a63;display:inline-flex;align-items:center;justify-content:center;color:transparent;flex:none;font-weight:700}.chk.on{background:#2f9a45;border-color:#2f9a45;color:#fff}
+textarea{width:100%;box-sizing:border-box;background:#111611;color:inherit;border:1px solid #3a4535;border-radius:10px;padding:8px;font:inherit}
+.chkl{display:flex!important;align-items:center;gap:8px;flex-direction:row!important}.chkl input{width:auto!important}
 </style>
 </head>
 <body>
@@ -648,7 +652,7 @@ function diffDB(a,b){const out=[];SCOLS.forEach(c=>{const A=new Map((a[c]||[]).f
 const nomCol={items:'zona',puntos:'punto',movs:'movimiento',lluvias:'lluvia',animales:'animal',sanidad:'registro sanitario'};
 function descr(d){const o=d.despues||d.antes||{};let n=d.c==='items'?lbl(o):d.c==='animales'?('Caravana '+(o.caravana||'s/n')):d.c==='puntos'?(o.nombre||(PT[o.tipo]||PT.otro)[0]):d.c==='lluvias'?(o.mm+' mm'):d.c==='movs'?(o.cant+' '+o.cat+' '+o.de+' → '+o.a):(o.tipo||'');
   return ({add:'Nuevo',mod:'Cambio en',del:'Borrado'}[d.t])+' '+nomCol[d.c]+': '+n}
-async function pushDiff(diff,msg){if(!cloud||!diff.length)return;try{const b=fs.batch(),ts=firebase.firestore.FieldValue.serverTimestamp();
+async function pushDiff(diff,msg){if(!cloud||!diff.length)return;if(diff.length>400){for(let i=0;i<diff.length;i+=400)await pushDiff(diff.slice(i,i+400),i?null:msg);return}if(msg===null)msg=undefined;try{const b=fs.batch(),ts=firebase.firestore.FieldValue.serverTimestamp();
   diff.forEach(d=>{const r=camp().collection(d.c).doc(d.id);if(d.t==='del')b.delete(r);else b.set(r,{...toFS(d.despues),_by:user.email,_at:ts})});
   b.set(camp().collection('historial').doc(),{quien:user.email,cuando:ts,msg:msg||descr(diff[0]),cambios:diff.slice(0,40).map(d=>({c:d.c,id:d.id,t:d.t,txt:descr(d),antes:d.antes?JSON.stringify(d.antes).slice(0,60000):null,despues:d.despues?JSON.stringify(d.despues).slice(0,60000):null}))});
   await b.commit()}catch(e){toast('No se pudo sincronizar: '+(e.code||e.message))}}
@@ -720,7 +724,7 @@ function fichaPotrero(id){const p=find(id);if(!p)return;
   on('fEd',()=>{closeSheet();showView('mapa');setTimeout(()=>{map.fitBounds(L.latLngBounds(p.pts),{padding:[30,30]});openEdit(p.id)},150)})}
 
 /* ====================== ANIMALES (caravanas, fotos, sanidad) ====================== */
-const RAZAS=['Angus negro','Angus colorado','Hereford','Braford','Brangus','Cruza','Otra'];
+const RAZAS=['Limangus','Angus colorado','Angus negro','Cruza','Hereford','Braford','Brangus','Otra'];
 const SAN=[['vacuna','Vacuna'],['tratamiento','Tratamiento / cura'],['servicio','Inseminación / servicio'],['tacto','Tacto / preñez'],['parto','Parto'],['pesada','Pesada'],['otro','Otro']];
 let hacTab='rodeos',animQ='';
 function compressImg(file,max,q){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',q));URL.revokeObjectURL(im.src)};im.onerror=no;im.src=URL.createObjectURL(file)})}
@@ -728,13 +732,100 @@ function pickPhoto(cb){const i=document.createElement('input');i.type='file';i.a
 async function saveFoto(animalId,full,thumb,nota){if(!cloud){toast('Las fotos de seguimiento se guardan cuando entrás con Google. Quedó como foto principal.');return}
   try{await camp().collection('fotos').add({animal:String(animalId),fecha:today(),data:full,thumb,nota:nota||'',quien:user.email,cuando:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){toast('No se pudo subir la foto: '+e.code)}}
 const animLbl=a=>(a.caravana?'#'+a.caravana:'Sin caravana')+(a.nombre?' · '+a.nombre:'');
-function animalesHtml(){const q=animQ.trim().toLowerCase();const list=DB.animales.filter(a=>!q||[a.caravana,a.nombre,a.raza,a.color,a.cat].join(' ').toLowerCase().includes(q)).sort((a,b)=>String(a.caravana||'').localeCompare(String(b.caravana||''),'es',{numeric:true}));
-  return `<div class="row"><button class="pri" id="aNew">＋ Animal (con foto)</button></div><input id="aQ" placeholder="Buscar por caravana, raza, color…" value="${esc(animQ)}" style="margin-bottom:8px">
+/* ====== ANIMALES: listado, filtros, selección, importar, IA ====== */
+let selMode=false,sel=new Set(),fPot='',fGrp='',verBajas=false;
+const grupos=()=>[...new Set(DB.animales.map(a=>a.grupo).filter(Boolean))].sort();
+function animFiltrados(){const q=animQ.trim().toLowerCase();return DB.animales.filter(a=>(verBajas?a.baja:!a.baja)&&(!fPot||String(a.potrero)===fPot||(fPot==='-'&&!a.potrero))&&(!fGrp||a.grupo===fGrp)&&(!q||[a.caravana,a.nombre,a.raza,a.color,a.cat,a.grupo].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(a.caravana||'').localeCompare(String(b.caravana||''),'es',{numeric:true}))}
+function animalesHtml(){const list=animFiltrados(),activos=DB.animales.filter(a=>!a.baja).length;
+  return `<div class="row"><button class="pri" id="aIdent">📷 Foto → identificar</button><button id="aNew">＋ Animal</button></div>
+  <div class="row"><button id="aImp">📄 Importar listado</button><button id="aExp" ${list.length?'':'disabled'}>⬇ Descargar Excel</button></div>
+  <input id="aQ" placeholder="Buscar por caravana, raza, color, grupo…" value="${esc(animQ)}" style="margin-bottom:8px">
+  <div class="g2"><select id="aFP"><option value="">Todos los potreros</option><option value="-" ${fPot==='-'?'selected':''}>Sin potrero</option>${potreros().map(p=>`<option value="${p.id}" ${fPot===String(p.id)?'selected':''}>${esc(lbl(p))}</option>`).join('')}</select>
+  <select id="aFG"><option value="">Todos los grupos</option>${grupos().map(g=>`<option ${fGrp===g?'selected':''}>${esc(g)}</option>`).join('')}</select></div>
+  <div class="row" style="align-items:center"><span class="sub" style="flex:1">${list.length} de ${activos} animales${verBajas?' (bajas)':''}</span><button class="eye" id="aBaj">${verBajas?'Ver activos':'Ver bajas'}</button><button class="eye ${selMode?'pri':''}" id="aSel">${selMode?'Listo':'Seleccionar'}</button></div>
+  ${selMode?`<div class="selbar"><b>${sel.size} elegidos</b><button class="eye" id="aAll">Todos</button><button class="eye" id="bMov" ${sel.size?'':'disabled'}>Mover</button><button class="eye" id="bGrp" ${sel.size?'':'disabled'}>Grupo</button><button class="eye" id="bBaja" ${sel.size?'':'disabled'}>${verBajas?'Reactivar':'Baja'}</button></div>`:''}
   <div class="list">${list.map(a=>{const pot=a.potrero&&find(a.potrero),pend=DB.sanidad.filter(s=>String(s.animal)===String(a.id)&&s.revisar&&!s.hecho&&s.revisar<=today()).length;
-    return `<div class="li" data-an="${a.id}" style="cursor:pointer">${a.thumb?`<img class="th" src="${a.thumb}" alt="">`:'<span class="th ph">🐄</span>'}<div class="t"><b>${esc(animLbl(a))}</b><div class="sub">${esc([a.cat,a.raza,a.color].filter(Boolean).join(' · '))}${pot?' · '+esc(lbl(pot)):''}</div></div>${pend?'<span class="badge">Revisar</span>':''}<span class="sub">›</span></div>`}).join('')||'<div class="li"><div class="t sub">Todavía no hay animales cargados. Tocá “＋ Animal” y sacale una foto.</div></div>'}</div>`}
-function bindAnimales(){const n=$('#aNew');if(n)n.onclick=()=>formAnimal();const q=$('#aQ');if(q)q.oninput=()=>{animQ=q.value;const pos=q.selectionStart;vHacienda();const q2=$('#aQ');q2.focus();q2.setSelectionRange(pos,pos)};
-  document.querySelectorAll('[data-an]').forEach(e=>e.onclick=()=>fichaAnimal(e.dataset.an))}
-function formAnimal(id){const a=id?DB.animales.find(x=>String(x.id)===String(id)):{cat:'Vacas',sexo:'H'};let thumb=a.thumb||null,full=null;
+    return `<div class="li" data-an="${a.id}" style="cursor:pointer">${selMode?`<span class="chk ${sel.has(String(a.id))?'on':''}">✓</span>`:''}${a.thumb?`<img class="th" src="${a.thumb}" alt="">`:'<span class="th ph">🐄</span>'}<div class="t"><b>${esc(animLbl(a))}</b><div class="sub">${esc([a.cat,a.raza,a.color].filter(Boolean).join(' · '))}${pot?' · '+esc(lbl(pot)):''}${(()=>{const m=a.madre&&DB.animales.find(x=>String(x.id)===String(a.madre));const mc=m?m.caravana:a.madreCar;return mc||a.padre?' · '+[mc?'de vaca #'+esc(mc):'',a.padre?'toro '+esc(a.padre):''].filter(Boolean).join(', '):''})()}${a.grupo?' · <b>'+esc(a.grupo)+'</b>':''}${a.baja?' · baja: '+esc(a.baja.motivo)+' '+fDate(a.baja.fecha):''}</div></div>${pend?'<span class="badge">Revisar</span>':''}<span class="sub">›</span></div>`}).join('')||`<div class="li"><div class="t sub">${DB.animales.length?'No hay animales con ese filtro.':'Todavía no hay animales. Importá el listado o tocá “Foto → identificar”.'}</div></div>`}</div>`}
+function bindAnimales(){const r=()=>vHacienda();
+  $('#aNew').onclick=()=>formAnimal();$('#aIdent').onclick=identificarFoto;$('#aImp').onclick=importarListado;$('#aExp').onclick=()=>exportarAnimales(animFiltrados());
+  const q=$('#aQ');q.oninput=()=>{animQ=q.value;const pos=q.selectionStart;r();const q2=$('#aQ');q2.focus();q2.setSelectionRange(pos,pos)};
+  $('#aFP').onchange=e=>{fPot=e.target.value;r()};$('#aFG').onchange=e=>{fGrp=e.target.value;r()};
+  $('#aBaj').onclick=()=>{verBajas=!verBajas;sel.clear();r()};$('#aSel').onclick=()=>{selMode=!selMode;sel.clear();r()};
+  const all=$('#aAll');if(all)all.onclick=()=>{const l=animFiltrados();if(sel.size===l.length)sel.clear();else l.forEach(a=>sel.add(String(a.id)));r()};
+  const elegidos=()=>DB.animales.filter(a=>sel.has(String(a.id)));
+  const bm=$('#bMov');if(bm)bm.onclick=()=>{sheet(`<h2>Mover ${sel.size} animales</h2><label>A qué potrero<select id="mvP"><option value="">— Sin potrero —</option>${potreros().map(p=>`<option value="${p.id}">${esc(lbl(p))}${p.nombre?' · '+esc(p.nombre):''}</option>`).join('')}</select></label><div class="row"><button id="sX">Cancelar</button><button class="pri" id="sOk">Mover</button></div>`);
+    $('#sX').onclick=closeSheet;$('#sOk').onclick=()=>{const v=$('#mvP').value||null,p=v&&find(v);closeSheet();commit(()=>elegidos().forEach(a=>{a.potrero=v}),sel.size+' animales → '+(p?lbl(p):'sin potrero'));sel.clear();selMode=false;r()}};
+  const bg=$('#bGrp');if(bg)bg.onclick=()=>{sheet(`<h2>Grupo para ${sel.size} animales</h2><p class="sub">Para separar: “Venta”, “Calidad A”, “Para servicio”, “Descarte”…</p><input id="gN" list="gL" placeholder="Nombre del grupo"><datalist id="gL">${['Venta','Calidad A','Calidad B','Descarte','Para servicio',...grupos()].map(g=>`<option>${esc(g)}</option>`).join('')}</datalist><div class="row"><button id="gQ">Quitar grupo</button><button class="pri" id="sOk">Guardar</button></div><div class="row"><button id="sX">Cancelar</button></div>`);
+    $('#sX').onclick=closeSheet;const ap=g=>{closeSheet();commit(()=>elegidos().forEach(a=>{a.grupo=g}),sel.size+' animales '+(g?'al grupo '+g:'sin grupo'),{noConfirm:true});sel.clear();selMode=false;r()};
+    $('#sOk').onclick=()=>{const g=$('#gN').value.trim();if(!g){toast('Escribí un nombre');return}ap(g)};$('#gQ').onclick=()=>ap(null)};
+  const bb=$('#bBaja');if(bb)bb.onclick=()=>{if(verBajas){commit(()=>elegidos().forEach(a=>{delete a.baja}),'Reactivados '+sel.size+' animales',{noConfirm:true});sel.clear();selMode=false;r();return}
+    sheet(`<h2>Dar de baja ${sel.size} animales</h2><p class="sub">No se borran: quedan guardados en “Ver bajas”.</p><div class="seg" id="bM">${['Vendido','Muerte','Faena','Traslado','Otro'].map((m,i)=>`<button data-m="${m}" class="${i?'':'on'}">${m}</button>`).join('')}</div><div class="g2"><label>Fecha<input type="date" id="bF" value="${today()}"></label><label>Detalle<input id="bD" placeholder="Ej: remate, comprador"></label></div><div class="row"><button id="sX">Cancelar</button><button class="pri dang" id="sOk">Dar de baja</button></div>`);
+    let m='Vendido';document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{m=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b))});
+    $('#sX').onclick=closeSheet;$('#sOk').onclick=()=>{const o={motivo:m,fecha:$('#bF').value||today(),detalle:$('#bD').value.trim()};closeSheet();commit(()=>elegidos().forEach(a=>{a.baja={...o};a.potrero=null}),'Baja ('+m+') de '+sel.size+' animales',{noConfirm:true});sel.clear();selMode=false;r()}};
+  document.querySelectorAll('[data-an]').forEach(e=>e.onclick=()=>{if(selMode){const k=e.dataset.an;sel.has(k)?sel.delete(k):sel.add(k);r()}else fichaAnimal(e.dataset.an)})}
+
+/* --- importar listado (Excel, CSV o texto pegado) --- */
+let XLSXp=null;const loadXLSX=()=>XLSXp||(XLSXp=new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{XLSXp=null;no()};document.head.appendChild(s)}));
+const normTxt=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+const COLMAP=[['caravana',/carav|^n[°ºro.]*\s*$|^nro|^numero|^num\b|^rp\b|^id\b|tag|chapa|arete/],['nombre',/nombre|sena|apodo/],['cat',/categ|tipo|clase/],['sexo',/sexo/],['raza',/raza/],['color',/color|pelaje/],['potrero',/potrero|lote|parcela|campo|ubic/],['madre',/madre|vaca n|hij[oa] de/],['padre',/padre|toro/],['ia',/insem|^ia$/],['nac',/nacim|^nac|f\.? ?nac|fecha/],['grupo',/grupo|tropa|rodeo/],['peso',/peso|kg/],['notas',/obs|nota|coment|detalle/]];
+function parseFecha(v){if(v==null||v==='')return null;if(typeof v==='number'){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10)}const s=String(v).trim();let m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:null}
+function catDe(v,sexo){const t=normTxt(v);if(!t)return sexo==='M'?'Novillos':'Vacas';if(/cria|parida/.test(t))return 'Vacas con cría';if(/vaquill/.test(t))return 'Vaquillonas';if(/ternero|ternera|^ter/.test(t))return 'Terneros/as';if(/novill/.test(t))return 'Novillos';if(/toro/.test(t))return 'Toros';if(/vaca/.test(t))return 'Vacas';return v}
+function potDe(v){const t=normTxt(v);if(!t)return null;const ps=potreros();const p=ps.find(p=>normTxt(lbl(p))===t||normTxt(p.nombre)===t)||ps.find(p=>t&&(normTxt(p.nombre).includes(t)||t.includes(normTxt(p.nombre))&&p.nombre))||ps.find(p=>{const n=t.replace(/[^0-9a-z]/g,'');return n&&(String(p.lote)+(p.parcela||'')).toLowerCase()===n.replace(/^(lote|potrero|parcela)/,'')});return p?String(p.id):null}
+function filasAAnimales(rows){let hi=rows.findIndex(r=>r.some(c=>COLMAP[0][1].test(normTxt(c))));let idx={};
+  if(hi<0){hi=-1;idx={caravana:0}}else rows[hi].forEach((c,i)=>{const t=normTxt(c);const m=COLMAP.find(([k,re])=>!(k in idx)&&re.test(t));if(m)idx[m[0]]=i});
+  const out=[];rows.slice(hi+1).forEach(r=>{const g=k=>k in idx?r[idx[k]]:'';const car=String(g('caravana')??'').trim().replace(/\.0$/,'');if(!car&&!String(g('nombre')||'').trim())return;
+    const sx=normTxt(g('sexo'));const sexo=/^m|macho/.test(sx)?'M':/^h|hembra/.test(sx)?'H':(/novill|toro|ternero\b/.test(normTxt(g('cat')))?'M':'H');
+    out.push({caravana:car,nombre:String(g('nombre')||'').trim(),cat:catDe(g('cat'),sexo),sexo,raza:String(g('raza')||'').trim(),color:String(g('color')||'').trim(),potreroTxt:String(g('potrero')||'').trim(),potrero:potDe(g('potrero')),nac:parseFecha(g('nac')),madreCar:String(g('madre')||'').trim().replace(/\.0$/,''),padre:String(g('padre')||'').trim()||null,ia:/^(s|si|x|1|ia|true)/.test(normTxt(g('ia'))),grupo:String(g('grupo')||'').trim()||null,peso:g('peso')?Number(String(g('peso')).replace(',','.'))||null:null,notas:String(g('notas')||'').trim()})});
+  return {lista:out,cols:Object.keys(idx)}}
+function importarListado(){sheet(`<h2>Importar listado de animales</h2><p>Elegí el Excel (o CSV) del listado, o pegá el texto copiado de una planilla o de WhatsApp (una fila por animal).</p>
+  <div class="row"><button class="pri" id="iFile">📄 Elegir archivo</button></div><label>…o pegá acá<textarea id="iTxt" rows="5" placeholder="Caravana  Categoría  Raza  Potrero&#10;1234  Vaca  Angus negro  Lote 2"></textarea></label>
+  <div class="row"><button id="sX">Cancelar</button><button id="iPeg">Usar texto pegado</button></div>`);
+  $('#sX').onclick=closeSheet;
+  $('#iPeg').onclick=()=>{const t=$('#iTxt').value.trim();if(!t){toast('Pegá el listado primero');return}const sep=t.includes('\t')?'\t':(t.split('\n')[0].split(';').length>1?';':(t.split('\n')[0].split(',').length>1?',':/\s{2,}/));previewImport(t.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(sep).map(c=>c.trim())))};
+  $('#iFile').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls,.csv,.ods,text/csv';i.onchange=async()=>{const f=i.files[0];if(!f)return;toast('Leyendo '+f.name+'…');try{const X=await loadXLSX();const wb=X.read(await f.arrayBuffer(),{cellDates:false});
+    let best=null;wb.SheetNames.forEach(n=>{const rows=X.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true});if(!best||rows.length>best.length)best=rows});previewImport(best||[])}catch(e){toast('No pude leer el archivo')}};i.click()}}
+function previewImport(rows){const {lista,cols}=filasAAnimales(rows);if(!lista.length){toast('No encontré animales en ese listado');return}
+  const ex=new Map(DB.animales.filter(a=>a.caravana).map(a=>[String(a.caravana),a]));const nuevos=lista.filter(x=>!x.caravana||!ex.has(x.caravana)),act=lista.filter(x=>x.caravana&&ex.has(x.caravana));
+  const sinPot=[...new Set(lista.filter(x=>x.potreroTxt&&!x.potrero).map(x=>x.potreroTxt))];const dup=lista.length-new Set(lista.map(x=>x.caravana||Math.random())).size;
+  sheet(`<h2>Revisá antes de cargar</h2><div class="kv">${statBox(nuevos.length,'nuevos')}${statBox(act.length,'ya estaban (se actualizan)')}</div>
+  <p class="sub">Columnas reconocidas: ${cols.map(c=>({caravana:'caravana',cat:'categoría',nac:'nacimiento',potrero:'potrero/lote'}[c]||c)).join(', ')}</p>
+  ${dup?`<p class="note">⚠️ Hay ${dup} caravanas repetidas en el listado: se toma la última.</p>`:''}${sinPot.length?`<p class="note">⚠️ Estos potreros no existen en el mapa y quedan anotados en las notas: ${sinPot.map(esc).join(', ')}</p>`:''}
+  <div class="list">${lista.slice(0,8).map(x=>`<div class="li"><div class="t"><b>#${esc(x.caravana||'s/n')}</b> ${esc(x.nombre)}<div class="sub">${esc([x.cat,x.sexo==='M'?'Macho':'Hembra',x.raza,x.color,x.potrero?lbl(find(x.potrero)):x.potreroTxt,x.grupo].filter(Boolean).join(' · '))}</div></div></div>`).join('')}${lista.length>8?`<div class="li"><div class="t sub">…y ${lista.length-8} más</div></div>`:''}</div>
+  <div class="row"><button id="sX">Cancelar</button><button class="pri" id="sOk">Cargar ${lista.length} animales</button></div>`);
+  $('#sX').onclick=closeSheet;
+  $('#sOk').onclick=()=>{closeSheet();let base=Date.now();commit(()=>{const byCar=new Map(DB.animales.filter(a=>a.caravana).map(a=>[String(a.caravana),a]));
+    lista.forEach(x=>{const {potreroTxt,...d}=x;if(!d.ia)delete d.ia;Object.keys(d).forEach(k=>{if(d[k]===''||d[k]==null)delete d[k]});if(potreroTxt&&!x.potrero)d.notas=[d.notas,'Potrero en listado: '+potreroTxt].filter(Boolean).join(' · ');
+      const a=x.caravana&&byCar.get(x.caravana);if(a)Object.assign(a,d);else{const n={id:base++,alta:today(),...d};DB.animales.push(n);if(n.caravana)byCar.set(n.caravana,n)}});
+    lista.forEach(x=>{if(x.madreCar&&x.caravana){const h=byCar.get(x.caravana),m=byCar.get(x.madreCar);if(h&&m){h.madre=m.id;delete h.madreCar}}})},'Listado importado: '+lista.length+' animales',{noConfirm:true});
+    hacTab='animales';vHacienda()}}
+async function exportarAnimales(list){try{const X=await loadXLSX();const rows=list.map(a=>{const p=a.potrero&&find(a.potrero),m=a.madre&&DB.animales.find(x=>String(x.id)===String(a.madre));
+  return {Caravana:a.caravana||'',Nombre:a.nombre||'',Categoría:a.cat||'',Sexo:a.sexo==='M'?'Macho':'Hembra',Raza:a.raza||'',Color:a.color||'',Potrero:p?lbl(p):'',Grupo:a.grupo||'',Nacimiento:a.nac||'',Madre:m?m.caravana||'':(a.madreCar||''),Toro:a.padre||'','Inseminación':a.ia?'Sí':'',Peso:a.peso||'',Estado:a.estado||'',Baja:a.baja?a.baja.motivo+' '+a.baja.fecha:'',Notas:a.notas||''}});
+  const ws=X.utils.json_to_sheet(rows),wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Animales');X.writeFile(wb,'Animales Los Juanes '+today()+'.xlsx')}catch(e){toast('No se pudo armar el Excel')}}
+
+/* --- IA: leer caravana de una foto (Gemini, plan gratuito de Firebase) --- */
+let aiModel=null;
+async function getAI(){if(aiModel)return aiModel;const V='12.6.0';const app=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),ai=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-ai.js`);
+  const a=app.getApps().find(x=>x.name==='ia')||app.initializeApp(FB_CONFIG,'ia');const inst=ai.getAI(a,{backend:new ai.GoogleAIBackend()});
+  aiModel=ai.getGenerativeModel(inst,{model:'gemini-2.5-flash',generationConfig:{responseMimeType:'application/json',temperature:0}});return aiModel}
+async function leerCaravana(dataUrl){const m=await getAI();const b64=dataUrl.split(',')[1];
+  const r=await m.generateContent([{text:'Foto de ganado bovino en Argentina. Leé los números o códigos impresos en las caravanas (tarjetas plásticas de las orejas). Ignorá números que no estén en caravanas. Respondé solo JSON: {"caravanas":["..."],"color":"pelaje del animal principal en pocas palabras o vacío","raza":"raza probable o vacío","categoria":"vaca, vaquillona, ternero, novillo o toro, o vacío","seguro":true|false}. Si no se lee ninguna caravana, caravanas = [].'},{inlineData:{mimeType:'image/jpeg',data:b64}}]);
+  const t=r.response.text();try{const j=JSON.parse(t.replace(/^```json|```$/g,''));j.caravanas=(j.caravanas||[]).map(c=>String(c).replace(/\s+/g,'').replace(/^0+(?=\d{3})/,'')).filter(Boolean);return j}catch(e){return {caravanas:[]}}}
+function identificarFoto(){pickPhoto(async(full,thumb)=>{sheet(`<h2>Leyendo la caravana…</h2><div class="fotobox"><img src="${thumb}" alt=""></div><p class="sub">Un momento.</p>`);
+  let j=null;try{j=await leerCaravana(full)}catch(e){console.log(e)}
+  const nuevo=car=>{closeSheet();formAnimal(null,{caravana:car||'',color:j&&j.color||'',thumb,full,cat:j&&catDe(j.categoria,'H')})};
+  if(!j){sheet(`<h2>No pude leer la foto</h2><p class="sub">Puede ser falta de señal o que la lectura automática no esté activa. Podés cargar el número a mano.</p><div class="fotobox"><img src="${thumb}" alt=""></div><div class="row"><button id="sX">Cancelar</button><button class="pri" id="nA">Cargar a mano</button></div>`);$('#sX').onclick=closeSheet;$('#nA').onclick=()=>nuevo('');return}
+  const enc=j.caravanas.map(c=>({c,a:DB.animales.find(a=>normTxt(a.caravana)===normTxt(c))}));
+  sheet(`<h2>${j.caravanas.length?'Caravana leída':'No se ve ninguna caravana'}</h2><div class="fhead"><img class="th big" src="${thumb}" alt=""><div class="sub">${esc([j.categoria,j.raza,j.color].filter(Boolean).join(' · '))}${j.caravanas.length&&j.seguro===false?'<br>⚠️ Lectura dudosa: confirmá el número.':''}</div></div>
+  <div class="list">${enc.map(({c,a},i)=>a?`<div class="li"><div class="t"><b>#${esc(c)}</b> — ya está cargado<div class="sub">${esc([a.cat,a.raza,a.color].filter(Boolean).join(' · '))}${a.potrero&&find(a.potrero)?' · '+esc(lbl(find(a.potrero))):''}</div></div><button class="eye pri" data-add="${i}">Sumar foto</button></div>`:`<div class="li"><div class="t"><b>#${esc(c)}</b> — no está en el listado</div><button class="eye pri" data-new="${i}">Dar de alta</button></div>`).join('')}</div>
+  <label>¿Otro número?<input id="iCar" inputmode="numeric" placeholder="Escribilo si la lectura no es correcta"></label>
+  <div class="row"><button id="sX">Cancelar</button><button id="iUsar">Usar este número</button></div>`);
+  $('#sX').onclick=closeSheet;
+  const sumar=async a=>{closeSheet();toast('Guardando foto…');if(cloud)await saveFoto(a.id,full,thumb,'Foto (identificada por caravana)');commit(()=>{a.thumb=thumb},'Foto nueva de '+animLbl(a),{noConfirm:true});fichaAnimal(a.id)};
+  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>sumar(enc[+b.dataset.add].a));
+  document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>nuevo(enc[+b.dataset.new].c));
+  $('#iUsar').onclick=()=>{const c=$('#iCar').value.trim();if(!c){toast('Escribí el número');return}const a=DB.animales.find(x=>normTxt(x.caravana)===normTxt(c));a?sumar(a):nuevo(c)}})}
+
+function formAnimal(id,pre){const a=id?DB.animales.find(x=>String(x.id)===String(id)):{cat:'Vacas',sexo:'H',...(pre||{})};let thumb=a.thumb||null,full=a.full||null;delete a.full;
   const madres=DB.animales.filter(x=>x.sexo==='H'&&String(x.id)!==String(id));
   sheet(`<h2>${id?'Editar animal':'Nuevo animal'}</h2>
   <div class="fotobox" id="aFoto">${thumb?`<img src="${thumb}" alt="">`:'<span>📷 Tocá para sacar una foto</span>'}</div>
@@ -743,14 +834,18 @@ function formAnimal(id){const a=id?DB.animales.find(x=>String(x.id)===String(id)
   <label>Sexo<select id="aSex"><option value="H" ${a.sexo==='H'?'selected':''}>Hembra</option><option value="M" ${a.sexo==='M'?'selected':''}>Macho</option></select></label>
   <label>Raza<select id="aRaz"><option value=""></option>${RAZAS.map(r=>`<option ${a.raza===r?'selected':''}>${r}</option>`).join('')}</select></label>
   <label>Color / pelaje<input id="aCol" value="${esc(a.color||'')}" placeholder="Ej: negro, colorado"></label>
-  <label>Madre<select id="aMad"><option value="">—</option>${madres.map(m=>`<option value="${m.id}" ${String(a.madre)===String(m.id)?'selected':''}>${esc(animLbl(m))}</option>`).join('')}</select></label>
+  <label>Hija/o de vaca N°<input id="aMad" list="aML" inputmode="numeric" value="${esc((DB.animales.find(m=>String(m.id)===String(a.madre))||{}).caravana||a.madreCar||'')}" placeholder="Caravana de la madre"><datalist id="aML">${madres.filter(m=>m.caravana).map(m=>`<option value="${esc(m.caravana)}">${esc([m.cat,m.raza].filter(Boolean).join(' · '))}</option>`).join('')}</datalist></label>
+  <label>Toro (padre)<input id="aPad" list="aPL" value="${esc(a.padre||'')}" placeholder="Nombre o N° del toro"><datalist id="aPL">${[...new Set([...DB.animales.filter(x=>x.cat==='Toros').map(x=>x.nombre||x.caravana),...DB.animales.map(x=>x.padre)].filter(Boolean))].map(t=>`<option>${esc(t)}</option>`).join('')}</datalist></label>
+  <label class="chkl"><input type="checkbox" id="aIA" ${a.ia?'checked':''}> Por inseminación</label><span></span>
   <label>Potrero<select id="aPot"><option value="">—</option>${potreros().map(p=>`<option value="${p.id}" ${String(a.potrero)===String(p.id)?'selected':''}>${esc(lbl(p))}</option>`).join('')}</select></label>
   <label>Nacimiento<input type="date" id="aNac" value="${esc(a.nac||'')}"></label><label>Estado general<select id="aEst">${['','Bueno','Regular','Malo'].map(s=>`<option ${a.estado===s?'selected':''}>${s}</option>`).join('')}</select></label></div>
+  <div class="g2"><label>Grupo<input id="aGrp" list="aGL" value="${esc(a.grupo||'')}" placeholder="Ej: Venta, Calidad A"><datalist id="aGL">${grupos().map(g=>`<option>${esc(g)}</option>`).join('')}</datalist></label><label>Peso (kg)<input id="aPes" inputmode="decimal" value="${esc(a.peso||'')}"></label></div>
   <label>Notas<input id="aNot" value="${esc(a.notas||'')}" placeholder="Señas, observaciones"></label>
   <div class="row"><button id="sX">Cancelar</button><button class="pri" id="sOk">Guardar</button></div>${id?'<div class="row"><button class="dang" id="aDel">Dar de baja / borrar</button></div>':''}`);
-  $('#aFoto').onclick=()=>pickPhoto((f,t)=>{full=f;thumb=t;$('#aFoto').innerHTML=`<img src="${t}" alt="">`});
+  $('#aFoto').onclick=()=>pickPhoto(async(f,t)=>{full=f;thumb=t;$('#aFoto').innerHTML=`<img src="${t}" alt="">`;if(!$('#aCar').value.trim()){$('#aCar').placeholder='Leyendo caravana…';try{const j=await leerCaravana(f);const c=$('#aCar');if(c&&!c.value&&j.caravanas[0]){c.value=j.caravanas[0];toast('Caravana leída: '+j.caravanas[0]+' — revisala')}if(j.color&&$('#aCol')&&!$('#aCol').value)$('#aCol').value=j.color}catch(e){}const c=$('#aCar');if(c)c.placeholder='Ej: 1234'}});
+  const tern=()=>{const t=/Terneros/.test($('#aCat').value);['aMad','aPad'].forEach(k=>$('#'+k).closest('label').style.order=t?-1:0);$('#aIA').closest('label').style.order=t?-1:0;['aCar','aCat'].forEach(k=>$('#'+k).closest('label').style.order=t?-2:0)};$('#aCat').onchange=tern;tern();
   $('#sX').onclick=closeSheet;
-  $('#sOk').onclick=()=>{const g=i=>$('#'+i).value.trim();const o={...a,id:a.id||Date.now(),caravana:g('aCar'),nombre:g('aNom'),cat:g('aCat'),sexo:g('aSex'),raza:g('aRaz'),color:g('aCol'),madre:g('aMad')||null,potrero:g('aPot')||null,nac:g('aNac')||null,estado:g('aEst'),notas:g('aNot'),thumb:thumb||null,alta:a.alta||today()};
+  $('#sOk').onclick=()=>{const g=i=>$('#'+i).value.trim();const o={...a,id:a.id||Date.now(),caravana:g('aCar'),nombre:g('aNom'),cat:g('aCat'),sexo:g('aSex'),raza:g('aRaz'),color:g('aCol'),madre:(()=>{const c=g('aMad');if(!c)return null;const m=DB.animales.find(x=>normTxt(x.caravana)===normTxt(c));return m?m.id:null})(),madreCar:(()=>{const c=g('aMad');return c&&!DB.animales.some(x=>normTxt(x.caravana)===normTxt(c))?c:null})(),padre:g('aPad')||null,ia:$('#aIA').checked,potrero:g('aPot')||null,nac:g('aNac')||null,estado:g('aEst'),grupo:g('aGrp')||null,peso:Number(g('aPes').replace(',','.'))||null,notas:g('aNot'),thumb:thumb||null,alta:a.alta||today()};
     if(!o.caravana&&!o.nombre&&!thumb){toast('Poné al menos la caravana o una foto');return}
     if(o.caravana&&DB.animales.some(x=>x.caravana===o.caravana&&String(x.id)!==String(o.id))){toast('Ya hay un animal con la caravana '+o.caravana);return}
     closeSheet();commit(()=>{const k=DB.animales.findIndex(x=>String(x.id)===String(o.id));k<0?DB.animales.push(o):DB.animales[k]=o},(id?'Actualizado ':'Nuevo animal ')+animLbl(o));if(full)saveFoto(o.id,full,thumb,'Foto de alta')};
@@ -758,7 +853,7 @@ function formAnimal(id){const a=id?DB.animales.find(x=>String(x.id)===String(id)
 async function fichaAnimal(id){const a=DB.animales.find(x=>String(x.id)===String(id));if(!a)return;const pot=a.potrero&&find(a.potrero),mad=a.madre&&DB.animales.find(x=>String(x.id)===String(a.madre)),hijos=DB.animales.filter(x=>String(x.madre)===String(a.id));
   const san=DB.sanidad.filter(s=>String(s.animal)===String(a.id)).sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||''));
   sheet(`<div class="fhead">${a.thumb?`<img class="th big" src="${a.thumb}" alt="">`:''}<div><h2 style="margin:0">${esc(animLbl(a))}</h2><div class="sub">${esc([a.cat,a.sexo==='M'?'Macho':'Hembra',a.raza,a.color].filter(Boolean).join(' · '))}</div><div class="sub">${pot?'En '+esc(lbl(pot)):''}${a.nac?' · nació '+fDate(a.nac):''}${a.estado?' · estado '+esc(a.estado):''}</div></div></div>
-  ${mad?`<p class="sub">Madre: <a href="#" data-goa="${mad.id}">${esc(animLbl(mad))}</a></p>`:''}${hijos.length?`<p class="sub">Crías: ${hijos.map(h=>`<a href="#" data-goa="${h.id}">${esc(animLbl(h))}</a>`).join(', ')}</p>`:''}
+  ${mad||a.madreCar||a.padre?`<p class="sub">${mad?`Hija/o de vaca <a href="#" data-goa="${mad.id}">${esc(animLbl(mad))}</a>`:a.madreCar?'Hija/o de vaca #'+esc(a.madreCar):''}${a.padre?`${mad||a.madreCar?' · ':''}Toro: <b>${esc(a.padre)}</b>${a.ia?' (inseminación)':''}`:''}</p>`:''}${hijos.length?`<p class="sub">Crías: ${hijos.map(h=>`<a href="#" data-goa="${h.id}">${esc(animLbl(h))}</a>`).join(', ')}</p>`:''}
   ${a.notas?`<p class="note">${esc(a.notas)}</p>`:''}
   <div class="row"><button class="pri" id="faFoto">📷 Foto de seguimiento</button><button id="faSan">＋ Sanidad / evento</button></div>
   <label>Seguimiento con fotos</label><div class="fotos" id="faFotos"><span class="sub">${cloud?'Cargando…':'Entrá con Google para ver y guardar fotos de seguimiento.'}</span></div>
