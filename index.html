@@ -144,6 +144,7 @@ textarea{width:100%;box-sizing:border-box;background:transparent;color:inherit;b
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px;-webkit-overflow-scrolling:touch}.chip{flex:none;border-radius:20px;padding:6px 11px;font-size:13px;white-space:nowrap}.chip i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}.chip.on{background:#2f9a45;color:#fff;border-color:#2f9a45}
 .mk{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;color:#122;font-weight:600}
 .li.hijo{margin-left:26px;border-left:3px solid #86cf6b;background:rgba(134,207,107,.10)}.seg.vista{margin-bottom:8px}.seg.vista button{font-size:13px;padding:7px 4px}
+#updBar{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:3000;background:#1f6fb8;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.35);font-size:14px;display:flex;gap:10px;align-items:center}#updBar button{background:#fff;color:#1f6fb8;border:0;border-radius:8px;padding:6px 10px;font-weight:700}
 </style>
 </head>
 <body>
@@ -983,6 +984,14 @@ drawPlan();drawWork();panel();showGps();showView(view);initFB();
 const lim0=DB.items.find(i=>i.tipo==='limite');if(lim0)map.fitBounds(L.latLngBounds(lim0.pts),{padding:[20,20]});
 }
 
+
+/* ---------- auto-actualización: si publico una versión nueva, la app se recarga sola ---------- */
+const APP_VER='2026-12-09-r1';
+async function chequearVersion(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
+  const libre=()=>!busy()&&!form&&ptEdit==null&&!watch&&!corners.length&&!med.length&&!div&&!nav;
+  if(libre()){toast('Actualizando la app…');setTimeout(()=>location.reload(),800)}else if(!document.getElementById('updBar')){const b=document.createElement('div');b.id='updBar';b.innerHTML='Hay una versión nueva de la app <button>Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chequearVersion()});
+setInterval(chequearVersion,10*60*1000);setTimeout(chequearVersion,20000);
 </script>
 </body>
 </html>
