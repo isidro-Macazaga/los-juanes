@@ -654,8 +654,8 @@ function vLluvias(){const ls=[...DB.lluvias].sort((a,b)=>b.fecha.localeCompare(a
 
 /* ====================== SINCRONIZACIÓN (Firebase) ====================== */
 const FB_CONFIG={"apiKey":"AIzaSyAXUF7H2USfn7BYR4su6JBQCmUkWeEkkLk","authDomain":"los-juanes-campo.firebaseapp.com","projectId":"los-juanes-campo","storageBucket":"los-juanes-campo.firebasestorage.app","messagingSenderId":"1013736133718","appId":"1:1013736133718:web:a791207924939ffb60d7f7"};
-const ALLOWED=['isidromacazaga@gmail.com','jmmacazaga1973@gmail.com'];
-const NOMBRES={'isidromacazaga@gmail.com':'Isidro','jmmacazaga1973@gmail.com':'Papá'};
+const ALLOWED=['isidromacazaga@gmail.com','jmmacazaga1973@gmail.com','mariaoribe@abc.gob.ar'];
+const NOMBRES={'isidromacazaga@gmail.com':'Isidro','jmmacazaga1973@gmail.com':'Papá','mariaoribe@abc.gob.ar':'Mamá'};
 const SCOLS=['items','puntos','movs','lluvias','animales','sanidad','rodeos'];
 SCOLS.forEach(c=>DB[c]=DB[c]||[]);
 let fs=null,user=null,cloud=false,unsubs=[],HIST=[],syncState='local';
@@ -978,7 +978,7 @@ function formSanidad(animalId){sheet(`<h2>Sanidad / evento</h2><label>Qué se hi
 function vHist(){const el=$('#v-hist');
   el.innerHTML=`<div class="wrapv">${head('Historial de cambios','Quién cambió qué y cuándo. Cualquier cambio se puede volver atrás.')}${acctHtml()}
   ${!cloud?'<p class="note">El historial compartido aparece cuando entrás con Google.</p>':''}
-  <div class="list">${HIST.map(h=>{const t=h.cuando&&h.cuando.toDate?h.cuando.toDate():null;return `<div class="li"><span class="sw" style="background:${h.quien===ALLOWED[1]?'#8a4fd8':'#1f6fb8'}"></span><div class="t"><b>${esc(h.msg||'Cambio')}</b><div class="sub">${esc(quien(h.quien))} · ${t?t.toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'enviando…'}${h.revertido?' · revertido':''}</div></div>${h.cambios&&h.cambios.length&&!h.revertido?`<button class="eye" data-rev="${h.id}">Volver atrás</button>`:''}</div>`}).join('')||'<div class="li"><div class="t sub">Sin cambios registrados todavía.</div></div>'}</div></div>`;
+  <div class="list">${HIST.map(h=>{const t=h.cuando&&h.cuando.toDate?h.cuando.toDate():null;return `<div class="li"><span class="sw" style="background:${h.quien===ALLOWED[1]?'#8a4fd8':h.quien===ALLOWED[2]?'#c2185b':'#1f6fb8'}"></span><div class="t"><b>${esc(h.msg||'Cambio')}</b><div class="sub">${esc(quien(h.quien))} · ${t?t.toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'enviando…'}${h.revertido?' · revertido':''}</div></div>${h.cambios&&h.cambios.length&&!h.revertido?`<button class="eye" data-rev="${h.id}">Volver atrás</button>`:''}</div>`}).join('')||'<div class="li"><div class="t sub">Sin cambios registrados todavía.</div></div>'}</div></div>`;
   bindAcct();
   el.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>{const h=HIST.find(x=>x.id===b.dataset.rev);if(!h)return;
     confirmOpen=true;sheet(`<h2>¿Volver atrás este cambio?</h2><p><b>${esc(h.msg)}</b></p><div class="list">${h.cambios.map(c=>`<div class="li"><div class="t">${esc(c.txt)}</div></div>`).join('')}</div><p class="note">Se restaura cómo estaba antes. Queda anotado en el historial.</p><div class="row"><button id="cfNo">Cancelar</button><button class="pri" id="cfOk">Volver atrás</button></div>`);
@@ -999,7 +999,7 @@ const lim0=DB.items.find(i=>i.tipo==='limite');if(lim0)map.fitBounds(L.latLngBou
 
 
 /* ---------- auto-actualización: si publico una versión nueva, la app se recarga sola ---------- */
-const APP_VER='2026-12-09-r2';
+const APP_VER='2026-12-09-r3';
 async function chequearVersion(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
   const libre=()=>!busy()&&!form&&ptEdit==null&&!watch&&!corners.length&&!med.length&&!div&&!nav;
   if(libre()){toast('Actualizando la app…');setTimeout(()=>location.reload(),800)}else if(!document.getElementById('updBar')){const b=document.createElement('div');b.id='updBar';b.innerHTML='Hay una versión nueva de la app <button>Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){}}
