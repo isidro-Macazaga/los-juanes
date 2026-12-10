@@ -442,7 +442,7 @@ function panel(){const b=$('#body');let h='';
     if(ptEdit!=null){const p=DB.puntos.find(x=>x.id===ptEdit);if(!p){ptEdit=null;return panel()}
       h=`<h3 style="font-size:20px;margin-bottom:8px">Punto</h3><label>Tipo</label><div class="seg">${Object.entries(PT).map(([k,v])=>`<button data-pt="${k}" class="${p.tipo===k?'on':''}">${esc(v[0])}</button>`).join('')}</div>
       <label>Nombre<input id="pN" value="${esc(p.nombre||'')}" placeholder="Ej: Molino del bajo, Entrada principal"></label>
-      <div class="row"><button class="pri" id="pOk">Listo</button></div><p class="note">Para borrarlo, usá la lista de Plano.</p>`}
+      <div class="row"><button id="pSh">📍 Mandar ubicación</button><button class="pri" id="pOk">Listo</button></div><p class="note">Para borrarlo, usá la lista de Plano.</p>`}
     else{const it=DB.items,lim=it.find(i=>i.tipo==='limite');
       const groups={};it.filter(i=>i.tipo==='lote'||i.tipo==='parcela').forEach(i=>{(groups[i.lote]=groups[i.lote]||[]).push(i)});
       const keys=Object.keys(groups).sort((a,b)=>a-b),otros=it.filter(i=>!['limite','lote','parcela'].includes(i.tipo));
@@ -494,6 +494,7 @@ function bind(){const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onc
   on('bPtGps',async()=>{const p=await markGps();if(p)newPunto(p)});
   on('bPtTap',()=>{pendPt=true;toast('Tocá en el mapa dónde está el punto')});
   document.querySelectorAll('[data-pt]').forEach(e=>e.onclick=()=>{const p=DB.puntos.find(x=>x.id===ptEdit);if(!p)return;const nm=$('#pN').value.trim(),t=e.dataset.pt;commit(()=>{p.nombre=nm;p.tipo=t});panel()});
+  on('pSh',()=>{const p=DB.puntos.find(x=>x.id===ptEdit);if(p)compartirUbic(p)});
   on('pOk',()=>{const p=DB.puntos.find(x=>x.id===ptEdit);if(p){const nm=$('#pN').value.trim();if(nm!==(p.nombre||''))commit(()=>p.nombre=nm)}ptEdit=null;panel()});
   on('bCopy',async()=>{try{await navigator.clipboard.writeText('LOSJUANES:'+JSON.stringify(DB));toast('Copiado: pegalo en WhatsApp')}catch(e){toast('No se pudo copiar')}});
   on('bPaste',()=>{$('#pasteBox').innerHTML=`<label>Pegá acá el texto que te mandaron<input id="pIn" placeholder="LOSJUANES:{…}"></label><div class="row"><button class="pri" id="pGo">Cargar plano</button></div><p class="note">Reemplaza el plano de este dispositivo (se puede deshacer).</p>`;
@@ -539,12 +540,24 @@ const statBox=(b,s)=>`<div><b>${b}</b><span>${s}</span></div>`;
 
 /* ---------- INICIO ---------- */
 let portada='portada.jpg';try{portada=localStorage.getItem('lj-portada')||'portada.jpg'}catch(e){}
+
+/* ---------- compartir ubicación (Google Maps) ---------- */
+const mapsLink=ll=>`https://www.google.com/maps/dir/?api=1&destination=${ll[0].toFixed(6)},${ll[1].toFixed(6)}`;
+const entradaPpal=()=>{const es=DB.puntos.filter(p=>p.tipo==='entrada');return es.find(p=>/principal/i.test(p.nombre||''))||es[0]};
+function compartirUbic(p){const nom=p.nombre||(PT[p.tipo]||PT.otro)[0],link=mapsLink(p.ll),txt=`${nom} — Establecimiento Los Juanes (Carlos Tejedor). Cómo llegar: ${link}`;
+  sheet(`<h2>📍 ${esc(nom)}</h2><p class="sub">Mandale este link a quien tenga que llegar: le abre Google Maps con el camino hasta este punto.</p>
+  <div class="list"><div class="li"><div class="t" style="word-break:break-all;font-size:13px">${esc(link)}</div></div></div>
+  <div class="row"><button class="pri" id="uWa">WhatsApp</button><button id="uSh">Compartir…</button></div>
+  <div class="row"><button id="uCp">Copiar link</button><button id="uOp">Abrir en Maps</button></div><div class="row"><button id="sX">Cerrar</button></div>`);
+  $('#sX').onclick=closeSheet;$('#uWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');$('#uOp').onclick=()=>window.open(link,'_blank');
+  $('#uCp').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Link copiado')}catch(e){prompt('Copiá el link:',txt)}};
+  const sh=$('#uSh');if(!navigator.share)sh.style.display='none';else sh.onclick=()=>navigator.share({title:nom,text:txt}).catch(()=>{})}
 function vInicio(){const lim=DB.items.find(i=>i.tipo==='limite'),pots=potreros(),cab=pots.reduce((s,p)=>s+(p.hac?.cant||0),0);
   const mes=today().slice(0,7),llMes=DB.lluvias.filter(l=>l.fecha.startsWith(mes)).reduce((s,l)=>s+(+l.mm||0),0);
   const listos=pots.filter(p=>p.pasto==='listo'&&!(p.hac&&p.hac.cant)),ocup=pots.filter(p=>p.hac&&p.hac.cant).sort((a,b)=>between(a.hac.desde,today())<between(b.hac.desde,today())?1:-1);
   $('#v-inicio').innerHTML=`<div class="hero" style="${portada?`background-image:url('${portada}')`:''}">${portada?'':'<div class="heroph">Agregá una foto del frente del campo</div>'}
     <div class="herot"><span class="pre">Establecimiento</span><h1>Los Juanes</h1><p>Carlos Tejedor · Buenos Aires</p></div><label class="herob">${portada?'Cambiar foto':'Subir foto'}<input type="file" accept="image/*" id="fotoIn" hidden></label></div>
-  <div class="wrapv">${acctHtml()}<div class="kv">${statBox(lim?n2(haOf(lim),0)+' ha':'—','campo total')}${statBox(DB.items.filter(i=>i.tipo==='lote').length,'lotes')}${statBox(n0(cab),'cabezas')}${statBox(n2(llMes)+' mm','lluvia del mes')}</div>
+  <div class="wrapv">${acctHtml()}<div class="kv">${statBox(lim?n2(haOf(lim),0)+' ha':'—','campo total')}${statBox(DB.items.filter(i=>i.tipo==='lote').length,'lotes')}${statBox(n0(cab),'cabezas')}${statBox(n2(llMes)+' mm','lluvia del mes')}</div>${entradaPpal()?`<button class="pri big" id="iLleg" style="width:100%;margin:10px 0 4px">📍 Mandar ubicación de la entrada (Google Maps)</button>`:''}
   <h3 class="sec">Para hoy</h3><div class="list">
    ${DB.sanidad.filter(s=>s.revisar&&!s.hecho&&s.revisar<=today()).map(s=>{const a=DB.animales.find(x=>String(x.id)===String(s.animal));return `<div class="li" data-an2="${s.animal}"><span class="sw" style="background:#d13a2c"></span><div class="t"><b>Revisar ${esc(a?animLbl(a):'animal')}</b> <span class="sub">${esc((SAN.find(x=>x[0]===s.tipo)||SAN[6])[1])}${s.detalle?' · '+esc(s.detalle):''}</span></div><button class="eye" data-sok2="${s.id}">Hecho</button></div>`}).join('')}
    ${ocup.slice(0,4).map(p=>`<div class="li" data-go="hacienda"><span class="sw" style="background:#e98a1a"></span><div class="t"><b>${esc(lbl(p))}</b> <span class="sub">${p.hac.cant} ${esc(p.hac.cat)}</span></div><span class="sub">${between(p.hac.desde,today())} días</span></div>`).join('')||'<div class="li"><div class="t sub">Sin hacienda cargada todavía.</div></div>'}
@@ -553,7 +566,7 @@ function vInicio(){const lim=DB.items.find(i=>i.tipo==='limite'),pots=potreros()
   document.querySelectorAll('#v-inicio [data-an2]').forEach(e=>e.onclick=ev=>{if(ev.target.dataset.sok2)return;fichaAnimal(e.dataset.an2)});
   document.querySelectorAll('#v-inicio [data-sok2]').forEach(e=>e.onclick=()=>{const s=DB.sanidad.find(x=>String(x.id)===e.dataset.sok2);if(s)commit(()=>{s.hecho=true},'Revisión hecha',{noConfirm:true})});
   document.querySelectorAll('#v-inicio [data-go]').forEach(e=>e.onclick=()=>showView(e.dataset.go));
-  $('#fotoIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const s=Math.min(1,1400/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);portada=c.toDataURL('image/jpeg',.82);try{localStorage.setItem('lj-portada',portada)}catch(err){toast('La foto es muy pesada')}vInicio()};im.src=URL.createObjectURL(f)}}
+  {const b=$('#iLleg');if(b)b.onclick=()=>compartirUbic(entradaPpal())}$('#fotoIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const s=Math.min(1,1400/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);portada=c.toDataURL('image/jpeg',.82);try{localStorage.setItem('lj-portada',portada)}catch(err){toast('La foto es muy pesada')}vInicio()};im.src=URL.createObjectURL(f)}}
 
 /* ---------- HACIENDA ---------- */
 const hacTabs=()=>`<div class="seg big2" style="margin-bottom:12px"><button data-ht="rodeos" class="${hacTab==='rodeos'?'on':''}">Por potrero</button><button data-ht="animales" class="${hacTab==='animales'?'on':''}">Animales y lotes (${DB.animales.filter(a=>!a.baja).length})</button></div>`;
@@ -986,7 +999,7 @@ const lim0=DB.items.find(i=>i.tipo==='limite');if(lim0)map.fitBounds(L.latLngBou
 
 
 /* ---------- auto-actualización: si publico una versión nueva, la app se recarga sola ---------- */
-const APP_VER='2026-12-09-r1';
+const APP_VER='2026-12-09-r2';
 async function chequearVersion(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
   const libre=()=>!busy()&&!form&&ptEdit==null&&!watch&&!corners.length&&!med.length&&!div&&!nav;
   if(libre()){toast('Actualizando la app…');setTimeout(()=>location.reload(),800)}else if(!document.getElementById('updBar')){const b=document.createElement('div');b.id='updBar';b.innerHTML='Hay una versión nueva de la app <button>Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){}}
