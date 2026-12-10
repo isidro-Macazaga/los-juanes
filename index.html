@@ -654,8 +654,8 @@ function vLluvias(){const ls=[...DB.lluvias].sort((a,b)=>b.fecha.localeCompare(a
 
 /* ====================== SINCRONIZACIÓN (Firebase) ====================== */
 const FB_CONFIG={"apiKey":"AIzaSyAXUF7H2USfn7BYR4su6JBQCmUkWeEkkLk","authDomain":"los-juanes-campo.firebaseapp.com","projectId":"los-juanes-campo","storageBucket":"los-juanes-campo.firebasestorage.app","messagingSenderId":"1013736133718","appId":"1:1013736133718:web:a791207924939ffb60d7f7"};
-const ALLOWED=['isidromacazaga@gmail.com','jmmacazaga1973@gmail.com','mariaoribe@abc.gob.ar'];
-const NOMBRES={'isidromacazaga@gmail.com':'Isidro','jmmacazaga1973@gmail.com':'Papá','mariaoribe@abc.gob.ar':'Mamá'};
+const ALLOWED=['isidromacazaga@gmail.com','jmmacazaga1973@gmail.com','oribejulia@gmail.com'];
+const NOMBRES={'isidromacazaga@gmail.com':'Isidro','jmmacazaga1973@gmail.com':'Papá','oribejulia@gmail.com':'Mamá'};
 const SCOLS=['items','puntos','movs','lluvias','animales','sanidad','rodeos'];
 SCOLS.forEach(c=>DB[c]=DB[c]||[]);
 let fs=null,user=null,cloud=false,unsubs=[],HIST=[],syncState='local';
@@ -999,7 +999,7 @@ const lim0=DB.items.find(i=>i.tipo==='limite');if(lim0)map.fitBounds(L.latLngBou
 
 
 /* ---------- auto-actualización: si publico una versión nueva, la app se recarga sola ---------- */
-const APP_VER='2026-12-09-r3';
+const APP_VER='2026-12-09-r4';
 async function chequearVersion(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APP_VER='([^']+)'/);if(!m||m[1]===APP_VER)return;
   const libre=()=>!busy()&&!form&&ptEdit==null&&!watch&&!corners.length&&!med.length&&!div&&!nav;
   if(libre()){toast('Actualizando la app…');setTimeout(()=>location.reload(),800)}else if(!document.getElementById('updBar')){const b=document.createElement('div');b.id='updBar';b.innerHTML='Hay una versión nueva de la app <button>Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){}}
